@@ -1300,6 +1300,8 @@
   .player-banner-tour50 .player-banner-frame > .player-banner-img,
   .player-banner-tour50 .player-banner-frame > .player-banner-video { position: relative; z-index: 1; }
   .player-banner-tour50 .player-banner-overlay { z-index: 2; }
+  .tour50-wrap { display: inline-flex; align-items: center; white-space: nowrap; }
+  .tour50-x { color: #ff3b3b; font-weight: 900; margin-left: 2px; text-shadow: 0 0 4px #ff0000, 0 0 10px rgba(255,40,40,.8); }
   .tour50-badge { height: 1.3em; width: auto; vertical-align: -0.25em; margin-left: 6px; filter: drop-shadow(0 0 4px rgba(255,215,0,.8)); }
   @media (prefers-reduced-motion: reduce) { .tour50-bg { animation: none; } }
   .theme-row { display: flex; align-items: center; gap: 12px; padding: 12px 6px; border-bottom: 1px solid rgba(255,255,255,.08); }
@@ -1643,7 +1645,7 @@
 
   /* ═══ GTA VI — thème Vice City : néons rose / cyan / orangé, fond affiche ═══ */
   .gta6-toggle {
-    position: fixed; top: 114px; right: 8px; z-index: 1000;
+    position: absolute; top: 114px; right: 8px; z-index: 1000;
     height: 32px; padding: 0 14px; border-radius: 18px; cursor: pointer;
     font: 800 13px/1 system-ui, sans-serif; letter-spacing: 1.5px; color: #fff;
     background: linear-gradient(135deg, #ff3ea5 0%, #ff8a3d 55%, #ffd24a 100%);
@@ -5918,17 +5920,20 @@ function tourPrefsOf(pseudo){ if(pseudo === myPseudo) return myTourPrefs; return
 function tourThemeOn(){ return tour50On(myPseudo) && myTourPrefs.theme === true; }
 function tourBannerOn(pseudo){ return tour50On(pseudo) && (pseudo === myPseudo ? myTourPrefs.theme === true : tourPrefsOf(pseudo).banner === true); }
 function tourKey(pseudo){ return `${tour50On(pseudo) ? 1 : 0}${tourBannerOn(pseudo) ? 1 : 0}`; }
-function tour50On(pseudo){ return !!playerTour50Cache[pseudo] || (tour50Preview && !!pseudo && pseudo === myPseudo); }
+function tour50Count(pseudo){ const v = playerTour50Cache[pseudo]; const n = (typeof v === 'number') ? Math.floor(v) : (v ? 1 : 0); return Math.max(n, (tour50Preview && pseudo === myPseudo) ? 1 : 0); }
+function tour50On(pseudo){ return tour50Count(pseudo) > 0; }
 const TOUR50_BADGE_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6a8"/><stop offset="1" stop-color="#ff9d00"/></linearGradient></defs><path d="M20 3l4 7H16z" fill="#ff5ad0"/><path d="M16 10h8l5 48H11z" fill="url(#g)" stroke="#7a3d00" stroke-width="2" stroke-linejoin="round"/><path d="M14 22h12M13 32h14M12 42h16M11.5 52h17" stroke="#7a3d00" stroke-width="2"/><path d="M6 58h28v4H6z" fill="#b8860b" stroke="#7a3d00" stroke-width="1.5"/></svg>');
-function tour50BadgeHTML(pseudo){ return tour50On(pseudo) ? ` <img class="tour50-badge" alt="Tour" title="Tour Chromatique terminée (50 étages)" src="${TOUR50_BADGE_SVG}">` : ''; }
+function tour50BadgeHTML(pseudo){ const n = tour50Count(pseudo); return n > 0 ? ` <span class="tour50-wrap" title="Tour Chromatique terminée ${n} fois"><img class="tour50-badge" alt="Tour" src="${TOUR50_BADGE_SVG}"><span class="tour50-x">x${n}</span></span>` : ''; }
 function markTour50Done(){
   if(!myPseudo) return Promise.resolve();
-  return update(ref(db, `players/${myPseudo}/stats`), { tour50: true, tour50At: Date.now() }).catch(e => console.warn('tour50', e));
+  const n = tour50Count(myPseudo) + 1; // +1 à chaque fin de l'étage 50
+  playerTour50Cache[myPseudo] = n;
+  return update(ref(db, `players/${myPseudo}/stats`), { tour50: n, tour50At: Date.now() }).catch(e => console.warn('tour50', e));
 }
 window.markTour50Done = markTour50Done;
 window.bmTour50 = {
   preview(on){ tour50Preview = (on === undefined) ? !tour50Preview : !!on; try{ localStorage.setItem('bm_tour50_preview', tour50Preview ? '1' : '0'); }catch(e){} reapplyTourTheme(); return tour50Preview; },
-  set(pseudo, v){ playerTour50Cache[pseudo] = (v !== false); }
+  set(pseudo, v){ playerTour50Cache[pseudo] = (v === undefined || v === true) ? 1 : (v === false ? 0 : Number(v)); }
 };
 function prestigeCount(pseudo){ const p = playerPrestigeCache[pseudo]; return (p && p.count) || 0; }
 function effXp(pseudo, xp){
@@ -6923,7 +6928,7 @@ function setupPlayersXpListener(){
     Object.entries(data).forEach(([pseudo, p]) => {
       if(p && typeof p.xp === 'number') playerXpCache[pseudo] = p.xp;
       if(p && p.stats && p.stats.prestige) playerPrestigeCache[pseudo] = p.stats.prestige;
-      if(p && p.stats && p.stats.tour50) playerTour50Cache[pseudo] = true;
+      if(p && p.stats && p.stats.tour50) playerTour50Cache[pseudo] = p.stats.tour50;
       if(p && p.tourPrefs) playerTourPrefsCache[pseudo] = p.tourPrefs;
       if(p && p.gta6 === true) playerGta6Cache[pseudo] = true;
     });
