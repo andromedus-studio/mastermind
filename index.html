@@ -1292,6 +1292,16 @@
     -webkit-tap-highlight-color: transparent;
     animation: prestigePulse 2.2s ease-in-out infinite;
   }
+  /* --- Tour Chromatique terminée : fond animé derrière la bannière + petit badge --- */
+  .tour50-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 0; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(120deg,#1a0a40,#0a2a50,#2a0a50,#0a3a30); background-size: 300% 300%; animation: tour50Fallback 8s linear infinite; }
+  @keyframes tour50Fallback { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+  .player-banner-tour50 .player-banner-frame { background: transparent; }
+  .player-banner-tour50 .player-banner-frame > .player-banner-img,
+  .player-banner-tour50 .player-banner-frame > .player-banner-video { position: relative; z-index: 1; }
+  .player-banner-tour50 .player-banner-overlay { z-index: 2; }
+  .tour50-badge { height: 1.3em; width: auto; vertical-align: -0.25em; margin-left: 6px; filter: drop-shadow(0 0 4px rgba(255,215,0,.8)); }
+  @media (prefers-reduced-motion: reduce) { .tour50-bg { animation: none; } }
   .prestige-btn { position: relative; }
   .prestige-next {
     position: absolute; right: -5px; bottom: -5px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box;
@@ -5867,6 +5877,23 @@ let playerGta6Cache = {};
 let myGta6 = false; try{ myGta6 = localStorage.getItem('brainmind_gta6') === '1'; }catch(e){}
 let myGta6SyncBlocked = false, gta6Writing = false, gta6Initialized = false;
 function gta6On(pseudo){ if(!pseudo) return false; if(pseudo === myPseudo) return myGta6; return !!playerGta6Cache[pseudo]; }
+// --- Tour Chromatique terminée (étage 50) : fond animé + badge ---
+// Donnée : players/<pseudo>/stats/tour50 = true (écrite par markTour50Done à la fin de l'étage 50).
+const TOUR50_BG_VIDEO = 'images/tour50_fond.webm';
+let playerTour50Cache = {};
+let tour50Preview = false; try{ tour50Preview = localStorage.getItem('bm_tour50_preview') === '1'; }catch(e){}
+function tour50On(pseudo){ return !!playerTour50Cache[pseudo] || (tour50Preview && !!pseudo && pseudo === myPseudo); }
+const TOUR50_BADGE_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6a8"/><stop offset="1" stop-color="#ff9d00"/></linearGradient></defs><path d="M20 3l4 7H16z" fill="#ff5ad0"/><path d="M16 10h8l5 48H11z" fill="url(#g)" stroke="#7a3d00" stroke-width="2" stroke-linejoin="round"/><path d="M14 22h12M13 32h14M12 42h16M11.5 52h17" stroke="#7a3d00" stroke-width="2"/><path d="M6 58h28v4H6z" fill="#b8860b" stroke="#7a3d00" stroke-width="1.5"/></svg>');
+function tour50BadgeHTML(pseudo){ return tour50On(pseudo) ? ` <img class="tour50-badge" alt="Tour" title="Tour Chromatique terminée (50 étages)" src="${TOUR50_BADGE_SVG}">` : ''; }
+function markTour50Done(){
+  if(!myPseudo) return Promise.resolve();
+  return update(ref(db, `players/${myPseudo}/stats`), { tour50: true, tour50At: Date.now() }).catch(e => console.warn('tour50', e));
+}
+window.markTour50Done = markTour50Done;
+window.bmTour50 = {
+  preview(on){ tour50Preview = (on === undefined) ? !tour50Preview : !!on; try{ localStorage.setItem('bm_tour50_preview', tour50Preview ? '1' : '0'); }catch(e){} myBannerKey = ''; if(typeof updateMyLevelBadge === 'function') updateMyLevelBadge(); return tour50Preview; },
+  set(pseudo, v){ playerTour50Cache[pseudo] = (v !== false); }
+};
 function prestigeCount(pseudo){ const p = playerPrestigeCache[pseudo]; return (p && p.count) || 0; }
 function effXp(pseudo, xp){
   const p = playerPrestigeCache[pseudo];
@@ -5999,7 +6026,9 @@ function playerBannerCardHTML(pseudo, level, extra){
   const gta6 = gta6On(pseudo);
   const tier = gta6 ? 'gta6' : pseudoTier(level); // même rang pour tous ; seuls les Prestige ont la version animée (GTA VI : toujours animée)
   const safe = escapeHtml(pseudo);
-  const baseSub = extra.subHTML || '';
+  const t50 = tour50On(pseudo) && !gta6;
+  const baseSub0 = extra.subHTML || '';
+  const baseSub = baseSub0 + ((t50 && baseSub0.indexOf('tour50-badge') === -1) ? tour50BadgeHTML(pseudo) : '');
   const subHTML = baseSub + ((pr > 0 && baseSub.indexOf('prestige-star') === -1) ? ` <span class="prestige-star" title="Prestige ${pr} : +${pr*PRESTIGE_XP_STEP}% d'XP">★${pr}</span>` : ''); // pas de doublon si l'appelant a déjà mis l'étoile
   // Prestige : la bannière de son rang en WebM animé. Les autres : le PNG, comme avant.
   const useVideo = ((pr > 0 || gta6) && BANNERS_ANIMEES && TIER_BANNER_VIDEOS[tier]);
@@ -6008,8 +6037,9 @@ function playerBannerCardHTML(pseudo, level, extra){
   const bannerMedia = useVideo
     ? `<video class="player-banner-video" autoplay loop muted playsinline preload="auto" data-tier="${tier}" data-prestige="${isP2 ? 2 : 1}"${isP2 ? ` data-p1="${TIER_BANNER_VIDEOS[tier]}"` : ''} aria-label="${tier}"><source src="${videoSrc}" type="video/webm" onerror="bannerVideoFallback(this)"></video>`
     : `<img class="player-banner-img" data-tier="${tier}" src="${TIER_BANNERS[tier]}" alt="${tier}" onerror="bannerImgFallback(this)">`;
-  return `<div class="player-banner-card player-banner-tier-${tier}${extra.isMe ? ' player-banner-me' : ''}">
+  return `<div class="player-banner-card player-banner-tier-${tier}${t50 ? ' player-banner-tour50' : ''}${extra.isMe ? ' player-banner-me' : ''}">
     <div class="player-banner-frame">
+      ${t50 ? `<video class="tour50-bg" autoplay loop muted playsinline preload="auto"><source src="${TOUR50_BG_VIDEO}" type="video/webm"></video>` : ''}
       ${bannerMedia}
       ${extra.rank ? `<span class="player-banner-rank">${extra.rank}</span>` : ''}
       <div class="player-banner-overlay">
@@ -6021,6 +6051,7 @@ function playerBannerCardHTML(pseudo, level, extra){
   </div>`;
 }
 
+window.playerBannerCardHTML = playerBannerCardHTML;
 window.getMyLevel = () => myPseudo ? plvl(myPseudo).level : 1;
 window.getMyTier = () => myPseudo ? pseudoTier(plvl(myPseudo).level) : 'debutant';
 
@@ -6032,7 +6063,7 @@ function renderDuelBanners(){
   if(!myEl || !oppEl || !myPseudo) return;
   const myLevel = plvl(myPseudo).level;
   const oppLevel = opponentPseudo ? plvl(opponentPseudo).level : 1;
-  const key = `${myPseudo}|${myLevel}|${prestigeCount(myPseudo)}|${opponentPseudo}|${oppLevel}|${opponentPseudo ? prestigeCount(opponentPseudo) : 0}|${gta6On(myPseudo)}|${gta6On(opponentPseudo)}`;
+  const key = `${myPseudo}|${myLevel}|${prestigeCount(myPseudo)}|${tour50On(myPseudo)}|${tour50On(opponentPseudo)}|${opponentPseudo}|${oppLevel}|${opponentPseudo ? prestigeCount(opponentPseudo) : 0}|${gta6On(myPseudo)}|${gta6On(opponentPseudo)}`;
   if(key === duelBannerKey) return; // évite de recharger les images à chaque coup joué
   duelBannerKey = key;
   myEl.innerHTML = playerBannerCardHTML(myPseudo, myLevel, { isMe: true, subHTML: `Nv ${myLevel}` });
@@ -6043,7 +6074,7 @@ function decoratedPseudoHTML(pseudo){
   const level = plvl(pseudo).level;
   const safe = escapeHtml(pseudo);
   const pr = prestigeCount(pseudo); // ★ étoile de prestige visible partout (historiques, défis, puzzle…)
-  const star = pr > 0 ? ` <span class="prestige-star" title="Prestige ${pr} : +${pr*PRESTIGE_XP_STEP}% d'XP">★${pr}</span>` : '';
+  const star = (pr > 0 ? ` <span class="prestige-star" title="Prestige ${pr} : +${pr*PRESTIGE_XP_STEP}% d'XP">★${pr}</span>` : '') + tour50BadgeHTML(pseudo);
   const tier = gta6On(pseudo) ? 'gta6' : pseudoTier(level);
   if(!tier) return safe + star;
   return `<span class="pseudo-frame pseudo-frame-${tier}" title="Niveau ${level}">${safe}${star}</span>`;
@@ -6846,10 +6877,12 @@ function setupPlayersXpListener(){
     const data = snap.val() || {};
     playerXpCache = {};
     playerPrestigeCache = {};
+    playerTour50Cache = {};
     playerGta6Cache = {};
     Object.entries(data).forEach(([pseudo, p]) => {
       if(p && typeof p.xp === 'number') playerXpCache[pseudo] = p.xp;
       if(p && p.stats && p.stats.prestige) playerPrestigeCache[pseudo] = p.stats.prestige;
+      if(p && p.stats && p.stats.tour50) playerTour50Cache[pseudo] = true;
       if(p && p.gta6 === true) playerGta6Cache[pseudo] = true;
     });
     if(myPseudo && !gta6Writing){
@@ -7034,8 +7067,8 @@ function renderMyBanner(){
   const info = plvl(myPseudo);
   const pr = prestigeCount(myPseudo);
   const canPrestige = info.level >= 50 && pr < PRESTIGE_MAX;
-  const subHTML = `Nv ${info.level}${pr > 0 ? ` <span class="prestige-star" title="Prestige ${pr} : +${pr*PRESTIGE_XP_STEP}% d'XP">★${pr}</span>` : ''}${canPrestige ? ` <button class="prestige-btn" onclick="window.openPrestigeModal()" title="Mode Prestige ${pr + 1} : en savoir plus">⭐<span class="prestige-next">${pr + 1}</span></button>` : ''}`;
-  const key = `${myPseudo}|${info.level}|${pr}|${canPrestige}|${myGta6}`;
+  const subHTML = `Nv ${info.level}${pr > 0 ? ` <span class="prestige-star" title="Prestige ${pr} : +${pr*PRESTIGE_XP_STEP}% d'XP">★${pr}</span>` : ''}${tour50BadgeHTML(myPseudo)}${canPrestige ? ` <button class="prestige-btn" onclick="window.openPrestigeModal()" title="Mode Prestige ${pr + 1} : en savoir plus">⭐<span class="prestige-next">${pr + 1}</span></button>` : ''}`;
+  const key = `${myPseudo}|${info.level}|${pr}|${canPrestige}|${myGta6}|${tour50On(myPseudo)}`;
   if(key === myBannerKey){
     // Même joueur/même état : on met juste le texte à jour, sans recharger la vidéo/l'image
     // (évite le clignotement à chaque tick XP d'un joueur en ligne, quel qu'il soit).

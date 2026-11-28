@@ -88,6 +88,7 @@
       <button id="reserveBtn">&#128737;&#65039; R&#233;server un pseudo</button>
       <button id="infiniteBtn">&#9854;&#65039; S&#233;rie infinie</button>
       <button id="advTestBtn">&#129514; Test Aventure</button>
+      <button id="towerBtn">&#128508; Tour Chromatique</button>
     </div>
     <div class="tablewrap">
       <table>
@@ -306,6 +307,7 @@ function render(){
   }
   const ann = (DATA.config || {}).announcement;
   if(ann && ann.text) stats.push(['\ud83d\udce3', String(ann.title || ann.text).slice(0, 30)]);
+  { const n = tour50Players().length; if(n) stats.push(['🗼 Tour terminée', n + ' joueur' + (n > 1 ? 's' : '')]); }
   if((DATA.config || {}).advTest) stats.push(['\ud83e\uddec\ufe0f Test Aventure', 'ACTIF \u00b7 journal XP en marche']);
   $('summary').innerHTML = stats.map(([l, v]) => `<div class="stat"><b>${v}</b><span class="muted">${esc(l)}</span></div>`).join('');
   $('rows').innerHTML = shown.map(r => {
@@ -388,9 +390,11 @@ function openDetail(pseudo){
       <div>S\u00e9rie infinie</div><div>${r.infiniteBest ? `\u221e ${r.infiniteBest} (semaine du ${r.infiniteWeek})` : '\u2014'}</div>
       <div>XP gagn\u00e9e (stats)</div><div>${st.xpGained || 0}${st.since ? ' \u00b7 depuis le ' + fmtDate(st.since) : ''}</div>
       <div>Sauvegarde Aventure</div><div>${advSaveTxt}</div>
+      <div>Tour terminée</div><div>${st.tour50 ? '🗼 Oui (' + fmtDate(st.tour50At) + ')' : '—'}</div>
     </div>
     <div class="actions">
       <button id="aRename">\u270f\ufe0f Renommer</button>
+      <button id="aTour">🗼 ${st.tour50 ? 'Retirer' : 'Donner'} « Tour terminée »</button>
       <button id="aXp">\ud83c\udf9a\ufe0f Modifier l'XP</button>
       ${canReserve ? '<button id="aReserve">\ud83d\udee1\ufe0f R\u00e9server le pseudo</button>' : ''}
       ${canRelease ? '<button id="aRelease">\ud83d\udd13 Lib\u00e9rer le pseudo</button>' : ''}
@@ -409,6 +413,7 @@ function openDetail(pseudo){
   $('mClose').onclick = closeModal;
   $('aRename').onclick = () => renamePlayer(pseudo);
   $('aXp').onclick = () => setXp(pseudo);
+  $('aTour').onclick = async () => { try { await setTour50(pseudo, !st.tour50); toast(st.tour50 ? 'Retiré.' : '🗼 Donné.'); closeModal(); await loadAll(); } catch(e){ toast('Impossible : ' + (e.code || e.message), true); } };
   if($('aReserve')) $('aReserve').onclick = () => reservePseudo(pseudo);
   if($('aRelease')) $('aRelease').onclick = () => releasePseudo(pseudo);
   $('aDelete').onclick = () => deletePlayer(pseudo);
@@ -667,6 +672,55 @@ async function openAdvTestPanel(){
   };
 }
 $('advTestBtn').onclick = openAdvTestPanel;
+
+// ---------------- 🗼 Tour Chromatique : gestion de la « Tour terminée » (stats/tour50) ----------------
+// Un joueur marqué « Tour terminée » reçoit dans le jeu le fond animé derrière sa bannière
+// + le petit badge tour dorée. Le jeu écrit ce champ tout seul à la fin de l'étage 50 ;
+// ici tu peux l'attribuer ou le retirer à la main (tests, récompenses, corrections).
+async function setTour50(pseudo, on){
+  const ref_ = ref(db, 'players/' + pseudo + '/stats');
+  if(on) await update(ref_, { tour50: true, tour50At: Date.now() });
+  else await update(ref_, { tour50: null, tour50At: null });
+}
+function tour50Players(){
+  return Object.keys(DATA.players).filter(p => ((DATA.players[p] || {}).stats || {}).tour50);
+}
+async function openTowerPanel(){
+  const done = tour50Players().sort((a, b) => a.localeCompare(b));
+  const rows = done.map(p => `<tr><td>🗼 <b>${esc(p)}</b></td><td class="muted">${fmtDate((((DATA.players[p] || {}).stats) || {}).tour50At)}</td><td><button class="danger" data-rm="${esc(p)}">Retirer</button></td></tr>`).join('')
+    || '<tr><td colspan="3" class="muted">Aucun joueur n\'a encore terminé la Tour.</td></tr>';
+  $('modal').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <h2 style="margin:0">🗼 Tour Chromatique</h2>
+      <button id="mClose">✕</button>
+    </div>
+    <p class="muted" style="font-size:12px;margin-top:6px;">« Tour terminée » (étage 50) : le joueur voit un <b>fond animé</b> derrière sa bannière et un <b>badge tour dorée</b> à côté de son niveau, partout dans le jeu. Le jeu l'attribue automatiquement à la fin de l'étage 50 ; tu peux aussi le donner ou le retirer ici.</p>
+    <div class="kv" style="margin-top:12px;grid-template-columns:110px 1fr;">
+      <div>Pseudo</div><div><input type="text" id="twPseudo" style="width:100%;" placeholder="Pseudo exact du joueur" list="twList"><datalist id="twList">${Object.keys(DATA.players).sort().map(p => `<option value="${esc(p)}">`).join('')}</datalist></div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="twGive">🗼 Donner « Tour terminée »</button>
+    </div>
+    <h3>Joueurs ayant terminé la Tour (${done.length})</h3>
+    <table class="mini"><thead><tr><th>Joueur</th><th>Depuis</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  $('modalWrap').classList.remove('hidden');
+  $('mClose').onclick = closeModal;
+  $('twGive').onclick = async () => {
+    const p = $('twPseudo').value.trim().normalize('NFC');
+    if(!p){ toast('Entre un pseudo.', true); return; }
+    if(!DATA.players[p]){ toast('Joueur introuvable (pseudo exact, majuscules comprises).', true); return; }
+    try { await setTour50(p, true); toast('🗼 « Tour terminée » donnée à ' + p + '.'); await loadAll(); openTowerPanel(); }
+    catch(e){ toast('Impossible : ' + (e.code || e.message), true); }
+  };
+  document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    const p = b.dataset.rm;
+    if(!confirm('Retirer « Tour terminée » à ' + p + ' ?')) return;
+    try { await setTour50(p, false); toast('Retiré pour ' + p + '.'); await loadAll(); openTowerPanel(); }
+    catch(e){ toast('Impossible : ' + (e.code || e.message), true); }
+  });
+}
+$('towerBtn').onclick = openTowerPanel;
+
 </script>
 </body>
 </html>
