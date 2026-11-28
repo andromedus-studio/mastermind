@@ -1302,6 +1302,35 @@
   .player-banner-tour50 .player-banner-overlay { z-index: 2; }
   .tour50-badge { height: 1.3em; width: auto; vertical-align: -0.25em; margin-left: 6px; filter: drop-shadow(0 0 4px rgba(255,215,0,.8)); }
   @media (prefers-reduced-motion: reduce) { .tour50-bg { animation: none; } }
+  .theme-row { display: flex; align-items: center; gap: 12px; padding: 12px 6px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .theme-row.locked { opacity: .55; }
+  .theme-ico { font-size: 26px; width: 38px; text-align: center; }
+  .theme-txt { flex: 1; min-width: 0; text-align: left; }
+  .theme-title { font-weight: 800; font-size: 16px; }
+  .theme-desc { font-size: 12.5px; color: var(--ink-dim); line-height: 1.3; margin-top: 2px; }
+  .theme-switch { width: 54px; height: 30px; border-radius: 16px; border: 1px solid rgba(255,255,255,.25); background: #3a3050; position: relative; cursor: pointer; flex: none; padding: 0; transition: background .15s; }
+  .theme-switch span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .theme-switch.on { background: #35c46a; }
+  .theme-switch.on span { transform: translateX(24px); }
+  .theme-switch:disabled { cursor: not-allowed; }
+  .theme-note { font-size: 12px; color: var(--ink-dim); margin-top: 10px; text-align: center; }
+  /* Thème Tour Chromatique : fond animé (canvas) à la place de l'image */
+  #tourBgCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -2; display: none; pointer-events: none; background: #070a22; }
+  body.theme-tour #tourBgCanvas { display: block; }
+  body.theme-tour .bg-photo { display: none; }
+  body.theme-tour .bg-overlay { background: linear-gradient(180deg, rgba(5,6,26,0.15) 0%, rgba(8,8,34,0.25) 60%, rgba(8,6,28,0.45) 100%); }
+  body.theme-tour { --accent: #7ab8ff; --accent-soft: rgba(122,184,255,0.35); }
+  @property --tourAng { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  body.theme-tour .card {
+    border: 2px solid transparent;
+    background:
+      linear-gradient(rgba(14,12,42,0.97), rgba(14,12,42,0.97)) padding-box,
+      conic-gradient(from var(--tourAng), var(--c0), var(--c3), var(--c2), var(--c5), var(--c4), var(--c6), var(--c7), var(--c1), var(--c0)) border-box;
+    box-shadow: -7px -7px 20px rgba(255,80,80,0.28), 7px -7px 20px rgba(255,220,60,0.26), 7px 7px 20px rgba(70,160,255,0.28), -7px 7px 20px rgba(190,90,255,0.28), 0 10px 30px rgba(0,0,0,0.38);
+    animation: tourAngSpin 9s linear infinite;
+  }
+  @keyframes tourAngSpin { to { --tourAng: 360deg; } }
+  @media (prefers-reduced-motion: reduce) { body.theme-tour .card { animation: none; } }
   .prestige-btn { position: relative; }
   .prestige-next {
     position: absolute; right: -5px; bottom: -5px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box;
@@ -2009,10 +2038,11 @@
 </script>
 <!-- ═══════════════ FIN ÉCRAN DE LANCEMENT ═══════════════ -->
 <div class="bg-photo"></div>
+<canvas id="tourBgCanvas" aria-hidden="true"></canvas>
 <div class="bg-overlay"></div>
 
 <button class="sound-toggle info-toggle" id="ranksInfoBtn" onclick="openRanksInfo()" title="Rangs et avantages" aria-label="Rangs et avantages">ℹ️</button>
-<button class="gta6-toggle" id="gta6Btn" onclick="toggleGta6()" title="Thème GTA VI (visible de tous)" aria-pressed="false">GTA VI</button>
+<button class="gta6-toggle" id="gta6Btn" onclick="openThemesPanel()" title="Mes thèmes : GTA VI, Tour Chromatique…" aria-pressed="false">🎨 THÈMES</button>
 <audio id="bgMusic" loop preload="auto"><source src="audio/music-main.mp3" type="audio/mpeg"></audio>
 <div class="app">
   <div class="logo-secret-hit"><img class="logo" src="images/logo.png" alt="BrainMind">
@@ -5879,9 +5909,15 @@ let myGta6SyncBlocked = false, gta6Writing = false, gta6Initialized = false;
 function gta6On(pseudo){ if(!pseudo) return false; if(pseudo === myPseudo) return myGta6; return !!playerGta6Cache[pseudo]; }
 // --- Tour Chromatique terminée (étage 50) : fond animé + badge ---
 // Donnée : players/<pseudo>/stats/tour50 = true (écrite par markTour50Done à la fin de l'étage 50).
-const TOUR50_BG_VIDEO = 'images/tour50_fond.webm';
 let playerTour50Cache = {};
 let tour50Preview = false; try{ tour50Preview = localStorage.getItem('bm_tour50_preview') === '1'; }catch(e){}
+let playerTourPrefsCache = {};
+let myTourPrefs = { theme: false, banner: false };
+try{ const s = JSON.parse(localStorage.getItem('bm_tour_prefs') || 'null'); if(s && typeof s === 'object') myTourPrefs = { theme: (s.theme === true || s.banner === true) }; }catch(e){}
+function tourPrefsOf(pseudo){ if(pseudo === myPseudo) return myTourPrefs; return playerTourPrefsCache[pseudo] || {}; }
+function tourThemeOn(){ return tour50On(myPseudo) && myTourPrefs.theme === true; }
+function tourBannerOn(pseudo){ return tour50On(pseudo) && (pseudo === myPseudo ? myTourPrefs.theme === true : tourPrefsOf(pseudo).banner === true); }
+function tourKey(pseudo){ return `${tour50On(pseudo) ? 1 : 0}${tourBannerOn(pseudo) ? 1 : 0}`; }
 function tour50On(pseudo){ return !!playerTour50Cache[pseudo] || (tour50Preview && !!pseudo && pseudo === myPseudo); }
 const TOUR50_BADGE_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6a8"/><stop offset="1" stop-color="#ff9d00"/></linearGradient></defs><path d="M20 3l4 7H16z" fill="#ff5ad0"/><path d="M16 10h8l5 48H11z" fill="url(#g)" stroke="#7a3d00" stroke-width="2" stroke-linejoin="round"/><path d="M14 22h12M13 32h14M12 42h16M11.5 52h17" stroke="#7a3d00" stroke-width="2"/><path d="M6 58h28v4H6z" fill="#b8860b" stroke="#7a3d00" stroke-width="1.5"/></svg>');
 function tour50BadgeHTML(pseudo){ return tour50On(pseudo) ? ` <img class="tour50-badge" alt="Tour" title="Tour Chromatique terminée (50 étages)" src="${TOUR50_BADGE_SVG}">` : ''; }
@@ -5891,7 +5927,7 @@ function markTour50Done(){
 }
 window.markTour50Done = markTour50Done;
 window.bmTour50 = {
-  preview(on){ tour50Preview = (on === undefined) ? !tour50Preview : !!on; try{ localStorage.setItem('bm_tour50_preview', tour50Preview ? '1' : '0'); }catch(e){} myBannerKey = ''; if(typeof updateMyLevelBadge === 'function') updateMyLevelBadge(); return tour50Preview; },
+  preview(on){ tour50Preview = (on === undefined) ? !tour50Preview : !!on; try{ localStorage.setItem('bm_tour50_preview', tour50Preview ? '1' : '0'); }catch(e){} reapplyTourTheme(); return tour50Preview; },
   set(pseudo, v){ playerTour50Cache[pseudo] = (v !== false); }
 };
 function prestigeCount(pseudo){ const p = playerPrestigeCache[pseudo]; return (p && p.count) || 0; }
@@ -5917,7 +5953,8 @@ const TIER_BANNERS = {
   rubellite: 'images/banner-rubellite.png',
   amethyste: 'images/banner-amethyste.png',
   arcenciel: 'images/banner-arcenciel.png',
-  gta6: 'images/banner-gta6.png'
+  gta6: 'images/banner-gta6.png',
+  tour50: 'images/banner-tour50.png'
 };
 const TIER_BANNERS_WEBP = {
   debutant: 'images/banner-debutant.webp',
@@ -5931,6 +5968,7 @@ const TIER_BANNERS_WEBP = {
   amethyste: 'images/banner-amethyste.webp',
   arcenciel: 'images/banner-arcenciel.webp',
   gta6: 'images/banner-gta6.webp'
+  ,tour50: 'images/banner-tour50.png'
 };
 // Repli en cascade pour une bannière image : PNG -> WEBP -> bannière or.
 function bannerImgFallback(img){
@@ -5975,7 +6013,8 @@ const TIER_BANNER_VIDEOS = {
   rubellite: 'images/rubellite_banniere_transparente.webm',
   amethyste: 'images/amethyste_banniere_transparente.webm',
   arcenciel: 'images/arcenciel_banniere_transparente.webm',
-  gta6: 'images/gta6_banniere_transparente.webm'
+  gta6: 'images/gta6_banniere_transparente.webm',
+  tour50: 'images/tour50_banniere_transparente.webm'
 };
 
 // Prestige 2 : nouveau jeu de bannières animées (dossier images/prestige2/).
@@ -6024,22 +6063,23 @@ function playerBannerCardHTML(pseudo, level, extra){
   extra = extra || {};
   const pr = prestigeCount(pseudo);
   const gta6 = gta6On(pseudo);
-  const tier = gta6 ? 'gta6' : pseudoTier(level); // même rang pour tous ; seuls les Prestige ont la version animée (GTA VI : toujours animée)
+  const tourB = !gta6 && tourBannerOn(pseudo);
+  const tier = gta6 ? 'gta6' : (tourB ? 'tour50' : pseudoTier(level)); // même rang pour tous ; seuls les Prestige ont la version animée (GTA VI : toujours animée)
   const safe = escapeHtml(pseudo);
-  const t50 = tour50On(pseudo) && !gta6;
+  const t50 = false;
+  const showBadge = tour50On(pseudo) && !gta6;
   const baseSub0 = extra.subHTML || '';
-  const baseSub = baseSub0 + ((t50 && baseSub0.indexOf('tour50-badge') === -1) ? tour50BadgeHTML(pseudo) : '');
+  const baseSub = baseSub0 + ((showBadge && baseSub0.indexOf('tour50-badge') === -1) ? tour50BadgeHTML(pseudo) : '');
   const subHTML = baseSub + ((pr > 0 && baseSub.indexOf('prestige-star') === -1) ? ` <span class="prestige-star" title="Prestige ${pr} : +${pr*PRESTIGE_XP_STEP}% d'XP">★${pr}</span>` : ''); // pas de doublon si l'appelant a déjà mis l'étoile
   // Prestige : la bannière de son rang en WebM animé. Les autres : le PNG, comme avant.
-  const useVideo = ((pr > 0 || gta6) && BANNERS_ANIMEES && TIER_BANNER_VIDEOS[tier]);
-  const isP2 = pr >= 2 && !gta6 && !!TIER_BANNER_VIDEOS_P2[tier];
+  const useVideo = ((pr > 0 || gta6 || tourB) && BANNERS_ANIMEES && TIER_BANNER_VIDEOS[tier]);
+  const isP2 = pr >= 2 && !gta6 && !tourB && !!TIER_BANNER_VIDEOS_P2[tier];
   const videoSrc = isP2 ? TIER_BANNER_VIDEOS_P2[tier] : TIER_BANNER_VIDEOS[tier];
   const bannerMedia = useVideo
     ? `<video class="player-banner-video" autoplay loop muted playsinline preload="auto" data-tier="${tier}" data-prestige="${isP2 ? 2 : 1}"${isP2 ? ` data-p1="${TIER_BANNER_VIDEOS[tier]}"` : ''} aria-label="${tier}"><source src="${videoSrc}" type="video/webm" onerror="bannerVideoFallback(this)"></video>`
     : `<img class="player-banner-img" data-tier="${tier}" src="${TIER_BANNERS[tier]}" alt="${tier}" onerror="bannerImgFallback(this)">`;
   return `<div class="player-banner-card player-banner-tier-${tier}${t50 ? ' player-banner-tour50' : ''}${extra.isMe ? ' player-banner-me' : ''}">
     <div class="player-banner-frame">
-      ${t50 ? `<video class="tour50-bg" autoplay loop muted playsinline preload="auto"><source src="${TOUR50_BG_VIDEO}" type="video/webm"></video>` : ''}
       ${bannerMedia}
       ${extra.rank ? `<span class="player-banner-rank">${extra.rank}</span>` : ''}
       <div class="player-banner-overlay">
@@ -6063,7 +6103,7 @@ function renderDuelBanners(){
   if(!myEl || !oppEl || !myPseudo) return;
   const myLevel = plvl(myPseudo).level;
   const oppLevel = opponentPseudo ? plvl(opponentPseudo).level : 1;
-  const key = `${myPseudo}|${myLevel}|${prestigeCount(myPseudo)}|${tour50On(myPseudo)}|${tour50On(opponentPseudo)}|${opponentPseudo}|${oppLevel}|${opponentPseudo ? prestigeCount(opponentPseudo) : 0}|${gta6On(myPseudo)}|${gta6On(opponentPseudo)}`;
+  const key = `${myPseudo}|${myLevel}|${prestigeCount(myPseudo)}|${tourKey(myPseudo)}|${tourKey(opponentPseudo)}|${opponentPseudo}|${oppLevel}|${opponentPseudo ? prestigeCount(opponentPseudo) : 0}|${gta6On(myPseudo)}|${gta6On(opponentPseudo)}`;
   if(key === duelBannerKey) return; // évite de recharger les images à chaque coup joué
   duelBannerKey = key;
   myEl.innerHTML = playerBannerCardHTML(myPseudo, myLevel, { isMe: true, subHTML: `Nv ${myLevel}` });
@@ -6878,11 +6918,13 @@ function setupPlayersXpListener(){
     playerXpCache = {};
     playerPrestigeCache = {};
     playerTour50Cache = {};
+    playerTourPrefsCache = {};
     playerGta6Cache = {};
     Object.entries(data).forEach(([pseudo, p]) => {
       if(p && typeof p.xp === 'number') playerXpCache[pseudo] = p.xp;
       if(p && p.stats && p.stats.prestige) playerPrestigeCache[pseudo] = p.stats.prestige;
       if(p && p.stats && p.stats.tour50) playerTour50Cache[pseudo] = true;
+      if(p && p.tourPrefs) playerTourPrefsCache[pseudo] = p.tourPrefs;
       if(p && p.gta6 === true) playerGta6Cache[pseudo] = true;
     });
     if(myPseudo && !gta6Writing){
@@ -6951,6 +6993,94 @@ function applyThemeBackground(wanted){
   tryNext();
 }
 
+
+// ── Thème Tour Chromatique : fond d'écran animé (aurore + tour de 50 étages + les 8 billes qui flottent) ──
+let tourBgRAF = 0, tourBgOn_ = false, tourBgLast = 0, tourBgStars = null;
+function tourBallColors(){
+  const cs = getComputedStyle(document.documentElement), out = [];
+  for(let i = 0; i < 8; i++){ out.push((cs.getPropertyValue('--c' + i) || '').trim() || ['#e53935','#f5f5f5','#fdd835','#fb8c00','#1e88e5','#43a047','#8e24aa','#ec407a'][i]); }
+  return out;
+}
+function startTourBg(){
+  const cv = document.getElementById('tourBgCanvas'); if(!cv || tourBgOn_) return;
+  tourBgOn_ = true;
+  const ctx = cv.getContext('2d'); const colors = tourBallColors();
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SC = 0.5; let W = 0, H = 0;
+  function size(){ W = Math.max(160, Math.round(window.innerWidth * SC)); H = Math.max(240, Math.round(window.innerHeight * SC)); cv.width = W; cv.height = H; tourBgStars = null; }
+  size(); window.addEventListener('resize', size);
+  cv._rs = size;
+  const rnd = (a) => { const x = Math.sin(a * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const TAU = Math.PI * 2;
+  function frame(ts){
+    if(!tourBgOn_) return;
+    tourBgRAF = requestAnimationFrame(frame);
+    if(document.hidden) return;
+    tourBgLast = ts; const t = ts / 1000;
+    // ciel
+    let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#04051a'); g.addColorStop(0.55, '#0b0f3c'); g.addColorStop(1, '#1b0c3c');
+    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // aurores
+    ctx.globalCompositeOperation = 'lighter';
+    for(let b = 0; b < 3; b++){
+      for(let k = 0; k < 12; k++){
+        const u = k / 11, x = u * W * 1.1 - W * 0.05;
+        const y = H * (0.22 + b * 0.16) + Math.sin(TAU * (u * (1.2 + b * 0.6) - t * 0.04 * (b + 1)) + b * 2) * H * 0.07 + Math.sin(TAU * (u * 3 + t * 0.05)) * H * 0.02;
+        const hue = (u * 260 + t * 12 + b * 90) % 360, r = W * 0.22;
+        const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, `hsla(${hue},85%,60%,${0.16 + 0.05 * Math.sin(t + k + b)})`); rg.addColorStop(1, `hsla(${hue},85%,55%,0)`);
+        ctx.fillStyle = rg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }
+    // étoiles
+    if(!tourBgStars){ tourBgStars = []; for(let i = 0; i < 70; i++) tourBgStars.push([rnd(i) * W, rnd(i + 99) * H * 0.85, rnd(i + 7) * TAU, 0.6 + rnd(i + 3) * 1.2]); }
+    ctx.fillStyle = '#fff';
+    tourBgStars.forEach(s => { ctx.globalAlpha = 0.25 + 0.6 * Math.max(0, Math.sin(t * s[3] + s[2])) ** 2; ctx.fillRect(s[0], s[1], 1.4, 1.4); });
+    ctx.globalAlpha = 1;
+    // la tour (discrète, derrière le contenu)
+    const cx = W * 0.5, base = H * 1.0, th = H * 0.72, bw = Math.min(W * 0.5, H * 0.26), tw = bw * 0.28;
+    for(let i = 0; i < 50; i++){
+      const f0 = i / 50, f1 = (i + 0.62) / 50, y0 = base - f0 * th, y1 = base - f1 * th;
+      const w0 = (bw * (1 - f0) + tw * f0) / 2;
+      const pulse = Math.exp(-Math.pow(((f0 - ((t * 0.12) % 1)) * 7), 2));
+      const hue = (i * 7 + t * 20) % 360;
+      ctx.fillStyle = `hsla(${hue},90%,62%,${0.10 + 0.14 * (0.5 + 0.5 * Math.sin(i / 3 - t * 1.5)) + 0.5 * pulse})`;
+      ctx.fillRect(cx - w0, y1, w0 * 2, y0 - y1);
+    }
+    const topY = base - th;
+    const bg = ctx.createRadialGradient(cx, topY, 0, cx, topY, W * 0.5); bg.addColorStop(0, 'rgba(255,255,255,0.55)'); bg.addColorStop(0.15, `hsla(${(t * 40) % 360},90%,70%,0.25)`); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // nuages bas
+    for(let c = 0; c < 4; c++){
+      const x = ((c / 4 + t * 0.01) % 1) * (W + 200) - 100, y = H * 0.93 + Math.sin(t * 0.3 + c) * 4, r = W * 0.3;
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(130,110,220,0.20)'); rg.addColorStop(1, 'rgba(130,110,220,0)');
+      ctx.fillStyle = rg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // les 8 billes du Mastermind qui flottent
+    ctx.globalCompositeOperation = 'source-over';
+    const R0 = Math.min(W, H) * 0.062;
+    for(let i = 0; i < 8; i++){
+      const depth = 0.7 + 0.6 * rnd(i + 21), ph = rnd(i + 5) * TAU;
+      const x = W * (0.12 + 0.76 * ((i * 0.618 + 0.1) % 1)) + Math.sin(t * (0.25 + 0.05 * i) + ph) * W * 0.09;
+      const y = H * (0.10 + 0.78 * (((i * 0.382) + 0.15) % 1)) + Math.cos(t * (0.2 + 0.04 * i) + ph * 1.3) * H * 0.05;
+      const r = R0 * depth, col = colors[i];
+      const glow = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.6); glow.addColorStop(0, col + '66'); glow.addColorStop(1, col + '00');
+      ctx.fillStyle = glow; ctx.fillRect(x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
+      const bd = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+      bd.addColorStop(0, '#ffffffcc'); bd.addColorStop(0.28, col); bd.addColorStop(1, '#00000099');
+      ctx.fillStyle = bd; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(x - r * 0.36, y - r * 0.4, r * 0.14, 0, TAU); ctx.fill();
+    }
+    if(reduce){ cancelAnimationFrame(tourBgRAF); }
+  }
+  tourBgRAF = requestAnimationFrame(frame);
+}
+function stopTourBg(){
+  if(!tourBgOn_) return;
+  tourBgOn_ = false; cancelAnimationFrame(tourBgRAF);
+  const cv = document.getElementById('tourBgCanvas'); if(cv && cv._rs){ window.removeEventListener('resize', cv._rs); cv._rs = null; }
+}
+
 function applyRankTheme(tier){
   const rankWanted = rankIndex(tier) >= rankIndex('arcenciel') ? 'theme-arcenciel'
     : rankIndex(tier) >= rankIndex('amethyste') ? 'theme-amethyste'
@@ -6960,13 +7090,15 @@ function applyRankTheme(tier){
     : rankIndex(tier) >= rankIndex('emerald') ? 'theme-emerald'
     : rankIndex(tier) >= rankIndex('gold') ? 'theme-gold'
     : null;
-  const wanted = myGta6 ? 'theme-gta6' : rankWanted; // le thème GTA VI prime sur le thème de rang
+  const wanted = myGta6 ? 'theme-gta6' : (tourThemeOn() ? 'theme-tour' : rankWanted); // GTA VI > Tour > thème de rang
   if(wanted === currentRankTheme) return;
-  document.body.classList.remove('theme-gold', 'theme-emerald', 'theme-saphir', 'theme-rubis', 'theme-rubellite', 'theme-amethyste', 'theme-arcenciel', 'theme-gta6');
+  document.body.classList.remove('theme-gold', 'theme-emerald', 'theme-saphir', 'theme-rubis', 'theme-rubellite', 'theme-amethyste', 'theme-arcenciel', 'theme-gta6', 'theme-tour');
   if(wanted) document.body.classList.add(wanted);
+  if(wanted === 'theme-tour') startTourBg(); else stopTourBg();
   currentRankTheme = wanted;
   applyThemeBackground(wanted);
   document.title = wanted === 'theme-gta6' ? 'BrainMind — GTA VI'
+    : wanted === 'theme-tour' ? 'BrainMind — Tour Chromatique'
     : wanted === 'theme-gold' ? 'BrainMind — Neo-Gold'
     : wanted === 'theme-emerald' ? 'BrainMind — Neo-Emerald'
     : wanted === 'theme-saphir' ? 'BrainMind — Neo-Saphir'
@@ -7041,6 +7173,56 @@ async function toggleGta6(){
   await publishGta6();
 }
 window.toggleGta6 = toggleGta6;
+
+// --- Panneau « Mes thèmes » : activer / enlever GTA VI, le fond Tour, la bannière Tour ---
+function themeRow(id, icon, title, desc, on, locked){
+  return `<div class="theme-row${locked ? ' locked' : ''}">
+    <div class="theme-ico">${icon}</div>
+    <div class="theme-txt"><div class="theme-title">${title}</div><div class="theme-desc">${locked ? '🔒 ' : ''}${desc}</div></div>
+    <button class="theme-switch${on ? ' on' : ''}" id="${id}" ${locked ? 'disabled' : ''} onclick="window.themeToggle('${id}')" aria-pressed="${on ? 'true' : 'false'}"><span></span></button>
+  </div>`;
+}
+function renderThemesPanel(){
+  const body = document.getElementById('themesBody'); if(!body) return;
+  const unlocked = tour50On(myPseudo);
+  body.innerHTML =
+    themeRow('thGta6', '🌴', 'Thème GTA VI', 'Fond d\'écran et bannière GTA VI, visibles de tous.', !!myGta6, false) +
+    themeRow('thTourTheme', '🌌', 'Thème Tour Chromatique', unlocked ? 'Fond animé avec les 8 billes, cadres 8 couleurs et bannière Tour à la place de ta bannière de rang.' : 'Termine la Tour (étage 50) pour le débloquer.', unlocked && myTourPrefs.theme === true, !unlocked) +
+    `<div class="theme-note">Le badge 🗼 reste affiché à côté de ton niveau quand tu as terminé la Tour.</div>`;
+}
+function openThemesPanel(){
+  if(!myPseudo){ gta6Toast('Choisis d’abord un pseudo.'); return; }
+  renderThemesPanel();
+  document.getElementById('themesScreen').classList.remove('hidden');
+}
+function closeThemesPanel(){ document.getElementById('themesScreen').classList.add('hidden'); }
+function reapplyTourTheme(){
+  myBannerKey = ''; renderMyBanner(); updateMyLevelBadge();
+  renderOnlinePlayers(lastPresenceData);
+  if(currentDuelId){ duelBannerKey = ''; renderDuelBanners(); }
+}
+async function publishTourPrefs(){
+  try{ localStorage.setItem('bm_tour_prefs', JSON.stringify(myTourPrefs)); }catch(e){}
+  if(!myPseudo) return;
+  try{ await set(ref(db, `players/${myPseudo}/tourPrefs`), { banner: myTourPrefs.theme === true }); }
+  catch(e){ gta6Toast('Thème Tour activé chez toi, mais pas visible des autres (règles Firebase).'); }
+}
+async function themeToggle(id){
+  if(id === 'thGta6'){
+    if(!myGta6 && myTourPrefs.theme){ myTourPrefs.theme = false; try{ localStorage.setItem('bm_tour_prefs', JSON.stringify(myTourPrefs)); }catch(e){} } // GTA VI et Tour : un seul fond à la fois
+    await toggleGta6(); renderThemesPanel(); return;
+  }
+  if(!tour50On(myPseudo)) return;
+  if(id === 'thTourTheme'){
+    myTourPrefs.theme = !myTourPrefs.theme;
+    if(myTourPrefs.theme && myGta6) await toggleGta6(); // on coupe GTA VI
+    try{ localStorage.setItem('bm_tour_prefs', JSON.stringify(myTourPrefs)); }catch(e){}
+    renderThemesPanel(); currentRankTheme = '__refresh__'; reapplyTourTheme();
+    await publishTourPrefs(); // la bannière Tour, elle, est visible des autres joueurs
+    return;
+  }
+}
+window.openThemesPanel = openThemesPanel; window.closeThemesPanel = closeThemesPanel; window.themeToggle = themeToggle;
 window.addEventListener('load', refreshGta6Button);
 
 function updateMyLevelBadge(){
@@ -7068,7 +7250,7 @@ function renderMyBanner(){
   const pr = prestigeCount(myPseudo);
   const canPrestige = info.level >= 50 && pr < PRESTIGE_MAX;
   const subHTML = `Nv ${info.level}${pr > 0 ? ` <span class="prestige-star" title="Prestige ${pr} : +${pr*PRESTIGE_XP_STEP}% d'XP">★${pr}</span>` : ''}${tour50BadgeHTML(myPseudo)}${canPrestige ? ` <button class="prestige-btn" onclick="window.openPrestigeModal()" title="Mode Prestige ${pr + 1} : en savoir plus">⭐<span class="prestige-next">${pr + 1}</span></button>` : ''}`;
-  const key = `${myPseudo}|${info.level}|${pr}|${canPrestige}|${myGta6}|${tour50On(myPseudo)}`;
+  const key = `${myPseudo}|${info.level}|${pr}|${canPrestige}|${myGta6}|${tourKey(myPseudo)}`;
   if(key === myBannerKey){
     // Même joueur/même état : on met juste le texte à jour, sans recharger la vidéo/l'image
     // (évite le clignotement à chaque tick XP d'un joueur en ligne, quel qu'il soit).
@@ -8922,6 +9104,14 @@ setInterval(updateDailyTileGoldenState, 30000);
 </div>
 
 <!-- Modale du mode Prestige (icône ⭐ à côté de la bannière au niveau 50) -->
+<!-- Panneau « Mes thèmes » -->
+<div id="themesScreen" class="hidden duel-overlay" onclick="if(event.target === this) window.closeThemesPanel()">
+  <div class="card duel-card">
+    <div class="duel-title">🎨 Mes thèmes</div>
+    <div id="themesBody"></div>
+    <button class="btn secondary" style="width:100%;margin-top:12px;" onclick="window.closeThemesPanel()">Fermer</button>
+  </div>
+</div>
 <div id="prestigeScreen" class="hidden duel-overlay" onclick="if(event.target === this) window.closePrestigeModal()">
   <div class="card duel-card">
     <div class="duel-title">⭐ Mode Prestige</div>
