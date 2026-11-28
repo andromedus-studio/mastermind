@@ -537,6 +537,14 @@
     -webkit-tap-highlight-color: transparent;
   }
   .inf-top-btn:active { background: rgba(255,255,255,0.28); }
+  /* Tuile Monde infini : le badge « XP au vainqueur » passe SOUS le texte (ne couvre plus le titre) */
+  .mode-btn.infinite-tile { display: flex; flex-direction: column; align-items: flex-start; }
+  .mode-btn.infinite-tile .inf-top-btn {
+    position: static; order: 3; margin-top: 10px; min-height: 34px; padding: 6px 12px;
+    font-size: 13px; max-width: 100%; white-space: normal; line-height: 1.2;
+  }
+  /* Tuile Tour : le badge « Accès test / Bientôt » passe sur sa propre ligne sous le titre */
+  #aventureTile .big > span { display: table !important; margin-top: 6px; font-size: 12px !important; white-space: nowrap; }
 
   /* Fenêtre Top séries du Monde infini : noir et blanc pour coller au thème */
   .infinite-board .duel-card {
