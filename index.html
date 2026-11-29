@@ -952,6 +952,7 @@
     border-color: rgba(255,80,60,.6) !important;
     box-shadow: 0 0 22px rgba(255,120,60,.35);
   }
+  /* Palier 4 : fond et cadre liés au numéro de palier (ordre des rangs) */
   body.adv-palier4 .bg-photo {
     background-image: url('images/aventure-palier4.png');
     background-size: cover; background-position: center center; background-repeat: no-repeat;
@@ -961,18 +962,37 @@
     box-shadow: 0 0 22px rgba(120,100,255,.35);
   }
   body.adv-palier5 .bg-photo {
-    background-image: url('images/aventure-palier4.png');
+    background-image: url('images/aventure-palier5.png');
     background-size: cover; background-position: center center; background-repeat: no-repeat;
   }
   body.adv-palier5 .game-card, body.adv-palier5 .card {
     border-color: rgba(80,220,200,.55) !important;
     box-shadow: 0 0 22px rgba(60,200,180,.35);
   }
-  /* 🌫️ Palier 6 « Le Brouillard » : cadre gris-bleu, fenêtre de brouillard sur l'historique */
+  /* Palier 6 : fond et cadre liés au numéro de palier (ordre des rangs) */
+  body.adv-palier6 .bg-photo {
+    background-image: url('images/aventure-palier6.png');
+    background-size: cover; background-position: center center; background-repeat: no-repeat;
+  }
   body.adv-palier6 .game-card, body.adv-palier6 .card {
     border-color: rgba(170,190,215,.55) !important;
     box-shadow: 0 0 22px rgba(150,170,200,.32);
   }
+  /* 🌀 Palier 7 « Le Chaos » : cadre rose néon, fond dédié */
+  body.adv-palier7 .bg-photo {
+    background-image: url('images/aventure-palier7.png');
+    background-size: cover; background-position: center center; background-repeat: no-repeat;
+  }
+  body.adv-palier7 .game-card, body.adv-palier7 .card {
+    border-color: rgba(255,45,120,.6) !important;
+    box-shadow: 0 0 24px rgba(255,45,120,.35);
+  }
+  /* 🎨 Chaos : couleurs délavées (palette + historique) · ✦ jumelles · 🦎 caméléon */
+  .chaos-dim .swatch, .chaos-dim .peg { filter: brightness(.55) saturate(.55); }
+  .swatch.twin { position: relative; }
+  .swatch.twin::after { content: '✦'; position: absolute; right: -3px; top: -6px; font-size: 11px; color: #ffd700; text-shadow: 0 0 4px #000; pointer-events: none; }
+  .swatch.cam-flip { animation: camFlip .4s; }
+  @keyframes camFlip { 0% { transform: scale(1); } 50% { transform: scale(1.25) rotate(20deg); } 100% { transform: scale(1); } }
   .row.fog-row { background: linear-gradient(90deg, rgba(160,180,210,.12), transparent 70%); }
   .row.fog-row .pegs { filter: blur(1.4px); opacity: .92; }
   .row.fog-row.fog-blind .pegs { filter: blur(5px); opacity: .8; }
@@ -2574,13 +2594,14 @@ function startGame(chosenMode){
 
   secretCode = ALL_CODES[Math.floor(Math.random() * ALL_CODES.length)];
   // Aventure : bonus de palier — code à 4 couleurs distinctes (sauf malus « couleurs multiples »)
-  if(advActive && advDistinct && new Set(secretCode).size !== 4){
+  if(advActive && advDistinct && advRound < 30 && new Set(secretCode).size !== 4){ // dès l'étage 30 : doubles et TRIPLES possibles
     const pool = [...Array(COLORS.length).keys()];
     for(let i = pool.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     secretCode = pool.slice(0, 4);
   }
   // Aventure : malus « chiffres » — nouveaux chiffres 0-99 à chaque étage.
   if(advActive && advNumbersMode) advRollNumbers();
+  advChaosSetup(); // 🌀 palette du Chaos (ordre, jumelles, caméléon)
   currentGuess = [null,null,null,null];
   selectedSlot = 0;
   analysisCandidates = ALL_CODES.slice();
@@ -2733,23 +2754,27 @@ let advChallengeTries = null;    // limite d'essais du défi (n'entame pas les e
 let advAngelRing = false;        // 😇 anneau de l'ange : en cas de défaite, rejoue l'étage perdu (consommé à l'usage)
 let advStagePalierMs = 0;        // pendule totale au début de l'étage en cours (restaurée par l'anneau)
 let advShadow = null;            // 🌑 palier 4 « L'Ombre » : { count, fixed, fixedPos, revealAt } pour l'étage en cours
+let advChaos = null;              // 🌀 palier 7 « Le Chaos » : effets de l'étage { shuffleEach, shuffleOnce, twins:'vv'|'double', dim, swapped, cameleon }
+let advPaletteOrder = null;       // ordre d'affichage de la palette (Chaos)
+let advTwinPairs = [];            // paires de couleurs jumelles [[a,b],…] (Chaos)
+let advCamIdx = -1, advCamFake = -1, advCamTimer = null; // 🦎 caméléon
 let advBrouillard = null;        // 🌫️ palier 6 « Le Brouillard » : fenêtre de l'étage { clear, fog, fogBlind, hideCorr, keepCorr, hiddenFrom }
 let advBrouillardReveal = false; // 🌫️ fin d'étage : tout l'historique est révélé (victoire ou défaite)
 let advShadowLinePos = [];       // positions masquées par ligne d'historique (stables entre les rendus)
 // 🌑 Options « L'Ombre » : choix proposé après chaque étage du palier 4 (étage VISÉ).
 const ADV_SHADOW_OPTS = {
-  17: { A: { pct: 15, masks: { count: 1, fixed: false } },
+  27: { A: { pct: 15, masks: { count: 1, fixed: false } },
         B: { pct: 25, masks: { count: 2, fixed: false } },
         C: { pct: -25 } },
-  18: { A: { pct: 15, masks: { count: 1, fixed: false } },
+  28: { A: { pct: 15, masks: { count: 1, fixed: false } },
         B: { pct: 30, masks: { count: 2, fixed: false } },
         C: { pct: -25 },
         D: { pct: -15, masks: { count: 2, fixed: false, revealAt: 5 } } },
-  19: { A: { pct: 20, masks: { count: 2, fixed: false } },
+  29: { A: { pct: 20, masks: { count: 2, fixed: false } },
         B: { pct: 35, masks: { count: 2, fixed: true } },
         C: { pct: -15, masks: { count: 1, fixed: false } },
         D: { pct: -10, masks: { count: 2, fixed: false, revealAt: 7 } } },
-  20: { A: { pct: 25, masks: { count: 2, fixed: true } },
+  30: { A: { pct: 25, masks: { count: 2, fixed: true } },
         B: { pct: 40, masks: { count: 3, fixed: false } },
         C: { pct: -15, masks: { count: 1, fixed: false } },
         D: { pct: -10, masks: { count: 3, fixed: false, revealAt: 8 } } },
@@ -2783,7 +2808,7 @@ const ADV_MIRAGE_OPTS = {
   25: [
     { l: 'A', pct: 10, count: 1, hide: 1 },              // 1 couleur du miroir CACHÉE
     { l: 'B', pct: 15, count: 1, hide: 2 },              // 2 couleurs cachées
-    { l: 'C', pct: -5, count: 1 },                       // miroir classique, −5% seulement
+    { l: 'C', pct: -50, count: 1 },                      // miroir classique, −50% (équilibrage v7)
   ],
 };
 // Étage 21 : mécanique d'introduction — 1 miroir GRATUIT après chaque coup
@@ -2798,20 +2823,20 @@ const ADV_BROUILLARD_AUTO = { clear: 5, fog: 1, fogBlind: false, hideCorr: false
 // keepCorr : corrections ⚫⚪ visibles sur les lignes cachées · hiddenFrom : tout disparaît à partir de la Nᵉ ligne.
 // Les options de fin 28 (étage 29 visé) gardent la fenêtre de l'étage en cours et ne changent que la lisibilité.
 const ADV_BROUILLARD_OPTS = {
-  27: [ { l: 'A', pct: 10, clear: 4, fog: 1, hiddenFrom: 6 },       // 4 nettes + 1 floue, cachées dès la 6ᵉ
+  17: [ { l: 'A', pct: 10, clear: 4, fog: 1, hiddenFrom: 6 },       // 4 nettes + 1 floue, cachées dès la 6ᵉ
         { l: 'B', pct: 15, clear: 3, fog: 1, hiddenFrom: 5 },       // 3 nettes, floue 4ᵉ, cachées dès la 5ᵉ
         { l: 'C', pct: -15, clear: 5, fog: 1, hiddenFrom: 7 } ],    // 5 nettes, floue 6ᵉ, cachées dès la 7ᵉ
-  28: [ { l: 'A', pct: 10, clear: 2, fog: 1, hiddenFrom: 4 },       // 2 nettes + 1 floue, cachées dès la 4ᵉ
+  18: [ { l: 'A', pct: 10, clear: 2, fog: 1, hiddenFrom: 4 },       // 2 nettes + 1 floue, cachées dès la 4ᵉ
         { l: 'B', pct: 15, clear: 2, fog: 0, hiddenFrom: 3 },       // 2 nettes, pas de flou, cachées dès la 3ᵉ
         { l: 'C', pct: -15, clear: 4, fog: 2, hiddenFrom: 7 } ],    // 4 nettes + 2 floues
   // v4 : 29 et 30 décrivent TOUS la fenêtre complète (fini les options qui héritent
   // silencieusement de la fenêtre précédente — c'était la source de A ≈ C).
-  29: [ { l: 'A', pct: 10, clear: 2, fog: 1, fogBlind: true, hiddenFrom: 4 },   // 2 nettes, 3ᵉ floue illisible, tout caché dès la 4ᵉ
+  19: [ { l: 'A', pct: 10, clear: 2, fog: 1, fogBlind: true, hiddenFrom: 4 },   // 2 nettes, 3ᵉ floue illisible, tout caché dès la 4ᵉ
         { l: 'B', pct: 15, clear: 1, fog: 1, fogBlind: true, hideCorr: true, hiddenFrom: 3 }, // 1 nette, floue illisible SANS corrections, cachées dès la 3ᵉ
-        { l: 'C', pct: -10, clear: 3, fog: 1, keepCorr: true, hiddenFrom: 5 } ], // confort : 3 nettes, 1 floue lisible, corrections visibles partout
-  30: [ { l: 'A', pct: 10, clear: 2, fog: 1, fogBlind: true, hiddenFrom: 4 },   // 2 nettes, 3ᵉ floue illisible, cachées dès la 4ᵉ
+        { l: 'C', pct: -75, clear: 3, fog: 1, keepCorr: true, hiddenFrom: 5 } ], // confort : 3 nettes, 1 floue lisible, corrections visibles partout
+  20: [ { l: 'A', pct: 10, clear: 2, fog: 0, hiddenFrom: 3 },   // v7 : plus de flou, tout caché dès la 3ᵉ ligne
         { l: 'B', pct: 15, clear: 1, fog: 0, fogBlind: true, hideCorr: true, hiddenFrom: 3 }, // cauchemar : 1 nette, tout caché dès la 3ᵉ
-        { l: 'C', pct: -5, clear: 4, fog: 1, keepCorr: true, hiddenFrom: 6 } ],  // standard : 4 nettes, 1 floue, corrections visibles
+        { l: 'C', pct: -75, clear: 3, fog: 1, keepCorr: true, hiddenFrom: 5 } ],  // v7 : 3 nettes, 1 floue, cachées dès la 5ᵉ, corrections visibles
 };
 // 🌑 Masques actifs pour l'affichage ? (faux si l'option « révélation » a débloqué les masques)
 function advShadowActive(){
@@ -2839,9 +2864,9 @@ const ADV_PALIER_MS = 20 * 60000;
 
 function advPalier(){ return Math.floor((advRound - 1) / 5) + 1; } // 1..3+ sur les étages
 function advTheme(){ return advThemeFor(advRound); }
-function advThemeFor(r){ const th = ['essais', 'temps', 'challenge', 'ombre', 'mirage', 'brouillard']; return th[Math.floor((r - 1) / 5) % th.length]; }
+function advThemeFor(r){ if(r >= 31 && r <= 35) return 'chaos'; const th = ['essais', 'temps', 'challenge', 'brouillard', 'mirage', 'ombre']; return th[Math.floor((r - 1) / 5) % th.length]; }
 // Paliers avec pendule (horloge/temps définitif) : Temps, Challenge et L'Ombre.
-function advClockTheme(t){ return t === 'temps' || t === 'challenge' || t === 'ombre' || t === 'mirage' || t === 'brouillard'; }
+function advClockTheme(t){ return t === 'temps' || t === 'challenge' || t === 'ombre' || t === 'mirage' || t === 'brouillard' || t === 'chaos'; }
 function advFormatClock(ms){
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -2884,7 +2909,7 @@ function renderAdvBanner(){
   const el = document.getElementById('advBanner');
   if(!el) return;
   if(!advActive){ el.classList.add('hidden'); el.innerHTML = ''; return; }
-  const palName = ['Les Limites', 'Le Temps', 'Challenge', 'L\'Ombre', 'Le Mirage', 'Le Brouillard'][(advPalier() - 1) % 6] || 'Inconnu';
+  const palName = ['Les Limites', 'Le Temps', 'Challenge', 'Le Brouillard', 'Le Mirage', 'L\'Ombre', 'Le Chaos'][advPalier() - 1] || 'Inconnu';
   el.classList.remove('hidden');
   // Cadres séparés pour une lecture immédiate : réserve / essais / temps / défi / malus.
   const chip = (cls, html) => `<span style="display:inline-block;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:3px 10px;margin:3px 4px 0 0;background:rgba(255,255,255,.06);font-size:12.5px;${cls ? 'border-color:' + cls + ';' : ''}">${html}</span>`;
@@ -2912,7 +2937,7 @@ function renderAdvBanner(){
   // ⚠️ Malus actif du palier
   if(advMalus && advRound <= advMalusUntil) html += chip('rgba(255,138,128,.7)', `⚠️ ${advMalus.label}`);
   // 🌑 Masques de l'étage (palier 4 « L'Ombre »)
-  if(advShadow && advPalier() === 4){
+  if(advShadow && advPalier() === 6){
     const revealed = advShadow.revealAt !== null && history.length >= advShadow.revealAt;
     html += chip('rgba(150,130,255,.6)', revealed
       ? `🌑 masques révélés (essai ${advShadow.revealAt} atteint)`
@@ -2989,6 +3014,13 @@ function advRollNumbers(){
 }
 function advLabel(ci){ return (advNumbersMode && advNumbersMap) ? advNumbersMap[ci] : COLORS[ci].name; }
 function advApplyPalierStart(){
+  if(advRound === 30 && advActive && advIntroShownRound !== 30){
+    // ⚠️ À partir de l'étage 30 : le code peut contenir des doubles et des TRIPLES.
+    advIntroShownRound = 30;
+    showAdvIntro('ALERTE TOUR', `⚠️ À partir de l'<b>étage 30</b>, le code secret peut contenir des <b>doublons et même des TRIPLES</b>.<br><br>
+      Un ⚪ ne veut plus dire seulement « cette couleur est ailleurs » : elle peut y être <b>plusieurs fois</b>. Adapte ta lecture des indices !`);
+    return;
+  }
   // Annonce du palier : fenêtre d'intro avec titre, thème, règles.
   if(advPalier() === 1 && advRound === 1){
     advIntroShownRound = 1;
@@ -3024,24 +3056,6 @@ function advApplyPalierStart(){
       Ta pendule totale devient <b>ton temps définitif</b> (${advFormatClock(advPalierMs)} restant) : elle continue de défiler, mais <b>tu ne pourras plus la recharger qu'en boutique</b>.<br><br>
       Chaque étage te proposera un <b>défi</b> — vitesse ou essais — sur une <b>pendule rouge séparée</b>. Défi réussi : gros bonus de réserve. <b>Défi raté : tour terminée !</b>${warn}<br><br>
       Les défis n'entament pas tes essais totaux : ose, vise le bonus, mais rate et tu perds tout.`);
-    return;
-  }
-  if(advPalier() === 4 && advRound === 16){
-    // Palier 4 « L'Ombre » : entrée après la boutique 3 (étage 16, sans masque).
-    advIntroShownRound = 16;
-    document.body.classList.remove('adv-palier3');
-    document.body.classList.add('adv-palier4'); // cadre violet — palier « L'Ombre »
-    const warn = advMalus && advRound <= advMalusUntil ? `<br><br>⚠️ <b>Malus actif :</b> ${advMalus.label} — ${advMalus.desc}` : '<br><br>✅ Aucun malus actif.';
-    showAdvIntro('L\'OMBRE', `Nouveau palier : <b>L'Ombre</b>. 🌑<br><br>
-      <b>Ta situation en entrant dans le palier :</b><br>
-      • Réserve : <b>${advReserve} XP</b><br>
-      • Essais max : <b>${advMaxTries === null ? 'illimité' : advMaxTries}</b><br>
-      • Pendule totale : <b>${advFormatClock(advPalierMs)}</b> (toujours ton temps définitif)<br>
-      • Assurances : <b>${advInsuranceCount}</b>${advAngelRing ? ' · 😇 anneau de l\'ange actif' : ''}${warn}<br><br>
-      <b>Le principe du palier :</b> à chaque étage, tes lignes d'historique seront <b>partiellement masquées</b> — une ou plusieurs couleurs jouées disparaissent derrière un <b>?</b> sombre. Les indices (pins) restent vrais : c'est à toi de <b>mémoriser</b> ce que tu as joué pour raisonner.<br><br>
-      Plus tu acceptes de couleurs masquées, plus la réserve gonfle. Les options D permettent de <b>révéler</b> les masques à un essai donné, contre un malus.<br><br>
-      Bonne mémoire…`);
-    renderAdvBanner();
     return;
   }
 }
@@ -3158,11 +3172,11 @@ function startAdventure(){
   trainingMode = false;
   analysisMode = false;
   advActive = true; advRound = 1; advReserve = 0; advPendingXp = 0;
-  advShopPendingPct = 0; advRunPct = 0; advExitBoostTargets = []; advMirage = null; advAngelRing = false; advStagePalierMs = 0; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false;
+  advShopPendingPct = 0; advRunPct = 0; advExitBoostTargets = []; advMirage = null; advAngelRing = false; advStagePalierMs = 0; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
   advMaxTries = null; advPalierMs = 0; advPalierBaseMs = 0;
   advInsuranceCount = 0; advMalus = null; advNoGainFloor = 0;
   advDistinct = true; advShopVisited = 0;
-  advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false;
+  advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
   advMalusUntil = 0; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
   advNumbersMode = false; advNumbersMap = null; advShopBought = {};
   advClearSavedRun(); // une nouvelle run remplace l'ancienne sauvegarde
@@ -3179,11 +3193,11 @@ function startAdventure(){
 }
 function endAdvRun(){
   advActive = false;
-  advRound = 0; advReserve = 0; advPendingXp = 0; advShopPendingPct = 0; advRunPct = 0; advExitBoostTargets = []; advMirage = null; advAngelRing = false; advStagePalierMs = 0; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false;
+  advRound = 0; advReserve = 0; advPendingXp = 0; advShopPendingPct = 0; advRunPct = 0; advExitBoostTargets = []; advMirage = null; advAngelRing = false; advStagePalierMs = 0; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
   advMaxTries = null; advPalierMs = 0; advPalierBaseMs = 0;
   advInsuranceCount = 0; advMalus = null; advNoGainFloor = 0;
   advDistinct = true; advShopVisited = 0;
-  advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false;
+  advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
   advMalusUntil = 0; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
   advNumbersMode = false; advNumbersMap = null;
   moveLimit = advSavedMoveLimit;
@@ -3204,7 +3218,7 @@ function advSaveRun(){
     malusId: advMalus ? advMalus.id : null, malusUntil: advMalusUntil,
     noGainFloor: advNoGainFloor,
     shopVisited: advShopVisited, shopBought: advShopBought,
-    exitBoostTargets: advExitBoostTargets, mirage: advMirage, floorPct: advFloorPct, runPct: advRunPct, brouillard: advBrouillard,
+    exitBoostTargets: advExitBoostTargets, mirage: advMirage, floorPct: advFloorPct, runPct: advRunPct, brouillard: advBrouillard, chaos: advChaos,
     pendingPct: advShopPendingPct, angelRing: advAngelRing,
     at: Date.now()
   });
@@ -3239,14 +3253,14 @@ async function resumeAdventure(){
   advExitBoostTargets = Array.isArray(s.exitBoostTargets) ? s.exitBoostTargets.map(Number).filter(Boolean)
     : (s.exitBoost ? [20] : []);
   advMirage = s.mirage || null; // 🪞 palier 5 : le miroir de l'étage en cours est restauré
-  advBrouillard = s.brouillard || null; advBrouillardReveal = false; // 🌫️ palier 6 : fenêtre restaurée (l'étage reprend au début)
+  advBrouillard = s.brouillard || null; advBrouillardReveal = false; advChaos = s.chaos || null; // 🌫️ palier 6 : fenêtre restaurée (l'étage reprend au début)
   advRunPct = Number(s.runPct) || 0;
   advFloorPct = Number(s.floorPct) || 0; // 🎯 % de gain de l'étage en cours (reprise de run)
   advShopPendingPct = s.pendingPct || 0; advAngelRing = !!s.angelRing;
   moveLimit = advMaxTries;
   // Thème visuel du palier courant.
-  document.body.classList.remove('adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6');
-  const p = Math.min(advPalier(), 6);
+  document.body.classList.remove('adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7');
+  const p = Math.min(advPalier(), 7);
   if(p >= 1) document.body.classList.add('adv-palier' + p);
   // Écrans : menu caché, plateau affiché, boutique rouverte (le temps est en pause
   // en boutique ; il reprendra au clic sur « Continuer »).
@@ -3346,7 +3360,7 @@ const ADV_TEMPS_OPTS = {
         { l: 'B', blue: 10, cutMs: 120*1000 },                       // ++10% −2 min
         { l: 'D', pct: -40, gainMs: 90*1000 } ],                     // −40% +1 min 30
 };
-const ADV_PALIER_MULT = { 1: 1, 2: 1.5, 3: 2, 4: 2.5, 5: 3, 6: 3.5 };  // v3 : pente douce du gain de base par palier (Saphir/5 coups ≈ 20/30/40/50/60/70 XP)
+const ADV_PALIER_MULT = { 1: 1, 2: 1.5, 3: 2, 4: 2.5, 5: 3, 6: 3.5, 7: 4 };  // v3 : pente douce du gain de base par palier (Saphir/5 coups ≈ 20/30/40/50/60/70 XP)
 // 🚪 Frais de sortie (anti-farm) : encaisser en boutique 1-2 coûte cher, la
 // profondeur paie (boutiques 4+ = bonus). Tuer la boucle « farm 1→10 ».
 const ADV_CASHOUT_MULT = { 1: 0.25, 2: 0.5, 3: 0.75, 4: 1.0, 5: 1.25, 6: 1.5 };  // v4 : départ ×0.25, +0.25 par boutique
@@ -3395,18 +3409,42 @@ const ADV_BAL = {
   '13A': { t: 'green', p: 10 }, '13B': { t: 'green', p: 20 }, '13C': { t: 'red', p: -50 }, '13D': { t: 'red', p: -100 },
   '14A': { t: 'green', p: 10 }, '14B': { t: 'blue', p: 20 }, '14C': { t: 'red', p: -50 }, '14D': { t: 'red', p: -100 },
   '15A': { t: 'green', p: 10 }, '15B': { t: 'green', p: 20 }, '15C': { t: 'red', p: -50 },
-  '17A': { t: 'green', p: 15 }, '17B': { t: 'blue', p: 10 }, '17C': { t: 'red', p: -75 },
-  '18A': { t: 'green', p: 15 }, '18B': { t: 'blue', p: 10 }, '18C': { t: 'red', p: -75 }, '18D': { t: 'red', p: -25 },
-  '19A': { t: 'green', p: 15 }, '19B': { t: 'blue', p: 10 }, '19C': { t: 'red', p: -75 }, '19D': { t: 'red', p: -10 },
-  '20A': { t: 'green', p: 15 }, '20B': { t: 'blue', p: 10 }, '20C': { t: 'red', p: -75 }, '20D': { t: 'red', p: -10 },
+  '27A': { t: 'green', p: 15 }, '27B': { t: 'blue', p: 10 }, '27C': { t: 'red', p: -75 },
+  '28A': { t: 'green', p: 15 }, '28B': { t: 'blue', p: 10 }, '28C': { t: 'red', p: -75 }, '28D': { t: 'red', p: -25 },
+  '29A': { t: 'green', p: 15 }, '29B': { t: 'blue', p: 10 }, '29C': { t: 'red', p: -75 }, '29D': { t: 'red', p: -10 },
+  '30A': { t: 'green', p: 15 }, '30B': { t: 'blue', p: 10 }, '30C': { t: 'red', p: -75 }, '30D': { t: 'red', p: -10 },
   '22A': { t: 'green', p: 10 }, '22B': { t: 'blue', p: 10 }, '22C': { t: 'red', p: -50 },
   '23A': { t: 'green', p: 10 }, '23B': { t: 'blue', p: 10 }, '23C': { t: 'red', p: -10 },
   '24A': { t: 'green', p: 10 }, '24B': { t: 'green', p: 10 }, '24C': { t: 'red', p: -75 },
-  '25A': { t: 'green', p: 10 }, '25B': { t: 'blue', p: 10 }, '25C': { t: 'red', p: -5 },
-  '27A': { t: 'green', p: 10 }, '27B': { t: 'blue', p: 10 }, '27C': { t: 'red', p: -50 },
-  '28A': { t: 'green', p: 10 }, '28B': { t: 'blue', p: 10 }, '28C': { t: 'red', p: -75 },
-  '29A': { t: 'green', p: 10 }, '29B': { t: 'blue', p: 10 }, '29C': { t: 'red', p: -10 },
-  '30A': { t: 'green', p: 10 }, '30B': { t: 'blue', p: 10 }, '30C': { t: 'red', p: -75 },
+  '25A': { t: 'green', p: 10 }, '25B': { t: 'blue', p: 10 }, '25C': { t: 'red', p: -50 },
+  '17A': { t: 'green', p: 10 }, '17B': { t: 'blue', p: 10 }, '17C': { t: 'red', p: -50 },
+  '18A': { t: 'green', p: 10 }, '18B': { t: 'blue', p: 10 }, '18C': { t: 'red', p: -75 },
+  '19A': { t: 'green', p: 10 }, '19B': { t: 'blue', p: 10 }, '19C': { t: 'red', p: -75 },
+  '20A': { t: 'green', p: 10 }, '20B': { t: 'blue', p: 10 }, '20C': { t: 'red', p: -75 },
+  // 🌀 Palier 7 « Le Chaos » (équilibrage v7)
+  '31A': { t: 'green', p: 5 }, '31B': { t: 'green', p: 15 }, '31C': { t: 'red', p: -50 },
+  '32A': { t: 'green', p: 5 }, '32B': { t: 'green', p: 15 }, '32C': { t: 'red', p: -50 },
+  '33A': { t: 'green', p: 15 }, '33B': { t: 'green', p: 20 }, '33C': { t: 'red', p: -75 },
+  '34A': { t: 'green', p: 5 }, '34B': { t: 'green', p: 15 }, '34C': { t: 'red', p: -50 },
+  '35A': { t: 'green', p: 10 }, '35B': { t: 'blue', p: 10 }, '35C': { t: 'red', p: -50 },
+};
+// 🌀 Palier 7 « Le Chaos » : effets par étage / option (les essais restent ceux du joueur).
+const ADV_CHAOS_OPTS = {
+  31: [ { l: 'A', pct: 5,   fx: { shuffleEach: true },                                   d: '🌀 palette re-mélangée à chaque essai' },
+        { l: 'B', pct: 15,  fx: { shuffleEach: true, dim: true },                       d: '🌀 re-mélangée à chaque essai + 🎨 couleurs délavées' },
+        { l: 'C', pct: -50, fx: { shuffleOnce: true },                                  d: '🌀 palette mélangée une seule fois' } ],
+  32: [ { l: 'A', pct: 5,   fx: { shuffleEach: true, twins: 'vv' },                     d: '🌀 re-mélangée à chaque essai + ✦ jumelles Vert/Violet' },
+        { l: 'B', pct: 15,  fx: { shuffleEach: true, twins: 'vv', dim: true },         d: '🌀 re-mélangée + ✦ jumelles + 🎨 délavées' },
+        { l: 'C', pct: -50, fx: { shuffleOnce: true, twins: 'vv' },                    d: '🌀 mélangée une fois + ✦ jumelles' } ],
+  33: [ { l: 'A', pct: 15,  fx: { shuffleEach: true, twins: 'double' },                 d: '🌀 re-mélangée à chaque essai + ✦✦ DOUBLE jumelles aléatoires' },
+        { l: 'B', pct: 20,  fx: { shuffleEach: true, swapped: true },                   d: '🌀 re-mélangée + 🔄 corrections ⚫⚪ INVERSÉES à l\u2019affichage' },
+        { l: 'C', pct: -75, fx: { shuffleEach: true, dim: true },                       d: '🌀 re-mélangée à CHAQUE essai + 🎨 couleurs délavées' } ],
+  34: [ { l: 'A', pct: 5,   fx: { shuffleEach: true, cameleon: true },                  d: '🌀 re-mélangée + 🦎 palette caméléon' },
+        { l: 'B', pct: 15,  fx: { shuffleEach: true, cameleon: true, dim: true },      d: '🌀 re-mélangée + 🦎 caméléon + 🎨 délavées' },
+        { l: 'C', pct: -50, fx: { shuffleOnce: true, twins: 'vv' },                    d: '🌀 mélangée une fois + ✦ jumelles' } ],
+  35: [ { l: 'A', pct: 10,  fx: { shuffleEach: true, cameleon: true, dim: true },      d: '🌀 re-mélangée + 🦎 caméléon + 🎨 délavées' },
+        { l: 'B', pct: 10,  fx: { shuffleEach: true, twins: 'vv', cameleon: true, dim: true }, d: '🌀 re-mélangée + ✦ jumelles + 🦎 caméléon + 🎨 délavées' },
+        { l: 'C', pct: -50, fx: { shuffleEach: true, cameleon: true },                  d: '🌀 re-mélangée à chaque essai + 🦎 caméléon' } ]
 };
 function advBalFor(target, letter){ return ADV_BAL[target + letter] || null; }
 // Applique l'effet « % » d'une option : valeur du simulateur si elle existe, sinon valeur par défaut du code.
@@ -3436,7 +3474,7 @@ function advBalDisplay(o, target){
     const before = t;
     if(b.t === 'blue') t = t.replace(resRe, blueTxt).replace(gainRe, blueTxt);
     else t = t.replace(resRe, `${sgn}${abs}% sur le gain d'étage`).replace(gainRe, (m, d) => `${sgn}${abs}% sur le gain${d || ''}`);
-    if(t !== before) changed = true;
+    if(resRe.test(before) || gainRe.test(before)) changed = true; // texte contenant déjà un « % » à mettre à jour (même identique)
     o[f] = t;
   });
   if(!changed && b.t !== 'blue') o.malus = (o.malus ? o.malus + ' — ' : '') + `${sgn}${abs}% sur le gain d'étage`;
@@ -3562,7 +3600,14 @@ function advChoiceSet(){
       opts.push({ l: spec.l, pct: spec.pct, bonus: bon, malus: mal });
     });
   }
-  if(theme !== 'essais' && theme !== 'challenge' && theme !== 'ombre' && theme !== 'mirage' && theme !== 'brouillard' && !(advMalus && advMalus.id === 'noC')){
+  if(theme === 'chaos'){
+    const t = advRound + 1;
+    (ADV_CHAOS_OPTS[t] || []).forEach(s => opts.push({
+      l: s.l, pct: s.pct,
+      bonus: `${s.pct < 0 ? '−' : '+'}${Math.abs(s.pct)}% sur le gain d'étage`,
+      malus: s.d }));
+  }
+  if(theme !== 'essais' && theme !== 'challenge' && theme !== 'ombre' && theme !== 'mirage' && theme !== 'brouillard' && theme !== 'chaos' && !(advMalus && advMalus.id === 'noC')){
       // Option C tranquillité (−25%) : proposée au palier Temps en v3
       // (le palier Essais a ses propres options A/B/C depuis la refonte).
         opts.push({ l: 'C', pct: -50, bonus: 'aucun malus', malus: '−50% sur le gain d\'étage' }); // v3 : tranquillité du palier Temps
@@ -3579,6 +3624,7 @@ function applyAdvChoice(letter){
   advMirage = null; // 🪞 le miroir est propre à chaque étage (redéfini par le choix Mirage)
   advFloorPct = 0;  // 🎯 le % de gain se redéfinit à chaque choix
   advShadow = null; advShadowLinePos = []; // 🌑 les masques de l'Ombre ne survivent jamais au changement d'étage
+  advChaos = null; // 🌀 les effets du Chaos non plus
   // Consolidation : l'XP de l'étage gagné rejoint la réserve AVANT d'appliquer le %.
   advReserve += advPendingXp;
   advPendingXp = 0;
@@ -3620,7 +3666,7 @@ function applyAdvChoice(letter){
     // 🌑 Palier 4 : application du choix « L'Ombre » pour l'étage visé.
     const target = advRound + 1;
     const s = (ADV_SHADOW_OPTS[target] || {})[letter];
-    advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false;
+    advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
     if(s){
       advApplyGain(target, letter, s.pct, 0); // 🌑 ⚖️ % sur le gain (ou bleu) de l'étage visé
       if(s.masks){
@@ -3646,12 +3692,20 @@ function applyAdvChoice(letter){
                       twoPairs: !!spec.twoPairs, hide: spec.hide || 0 };
       }
     }
+  } else if(theme === 'chaos'){
+    // 🌀 Palier 7 : application du choix « Le Chaos » pour l'étage visé.
+    const target = advRound + 1;
+    const spec = (ADV_CHAOS_OPTS[target] || []).find(s => s.l === letter);
+    if(spec){
+      advApplyGain(target, letter, spec.pct, 0); // ⚖️ % sur le gain (ou bleu) de l'étage visé
+      advChaos = Object.assign({}, spec.fx);
+    }
   } else if(theme === 'brouillard'){
     // 🌫️ Palier 6 : application du choix « Le Brouillard » pour l'étage visé.
     const target = advRound + 1;
     const spec = (ADV_BROUILLARD_OPTS[target] || []).find(s => s.l === letter);
     const prevWin = advBrouillard; // fin 28 : les options gardent la fenêtre de l'étage en cours
-    advBrouillard = null; advBrouillardReveal = false;
+    advBrouillard = null; advBrouillardReveal = false; advChaos = null;
     if(spec){
       if(spec.clear !== undefined){
         advBrouillard = { clear: spec.clear, fog: spec.fog || 0, fogBlind: !!spec.fogBlind,
@@ -3735,6 +3789,13 @@ function advPreviewGain(pct){
   const baseXp = Math.min(Math.max(window.xpForAttempts(5), 5), capBase);
   return Math.max(1, Math.round((baseXp + rankWinBonus()) * mult * (1 + pct / 100)));
 }
+const ADV_CHAOS_INTRO = {
+  31: 'Bienvenue dans <b>Le Chaos</b> : la palette du bas est <b>mélangée</b>. Cherche où est passé le rouge, le blanc…',
+  32: 'Deux couleurs peuvent devenir <b>jumelles</b> (marquées ✦) : elles se ressemblent presque. Lis bien avant de cliquer.',
+  33: 'Le Chaos va plus loin : <b>doubles jumelles</b>, <b>corrections ⚫⚪ inversées</b>, couleurs délavées…',
+  34: 'La palette devient <b>caméléon</b> 🦎 : une couleur montre un faux visage ~1,5 s de temps en temps.',
+  35: '<b>Sommet du palier 7</b> : les effets du Chaos se cumulent.'
+};
 function showAdvChoices(){
   stopAdvClock(); // le temps est en pause hors manche
   const opts = advChoiceSet();
@@ -3745,6 +3806,9 @@ function showAdvChoices(){
   document.getElementById('advChoiceMsg').textContent = isChallenge
     ? `Étage ${advRound} franchi ! Réserve : ${advReserve} XP — choisis ton DÉFI pour l'étage ${advRound + 1} :`
     : `Étage ${advRound} franchi ! Réserve : ${advReserve} XP — choisis pour l'étage ${advRound + 1} :`;
+  if(advThemeFor(advRound + 1) === 'chaos' && ADV_CHAOS_INTRO[advRound + 1]){
+    document.getElementById('advChoiceMsg').innerHTML += `<div style="margin-top:8px;padding:8px 10px;border:1.5px solid #ff2d78;border-radius:10px;background:rgba(255,45,120,.08);color:#ffb3cf;font-size:13px;">🌀 ${ADV_CHAOS_INTRO[advRound + 1]}</div>`;
+  }
   // 🟨 Choix de l'étage 5 : bonus/malus PERMANENT pour toute la run — on le dit clairement.
   if(advThemeFor(advRound + 1) === 'essais' && advRound % 5 === 4){
     document.getElementById('advChoiceMsg').innerHTML = `Étage ${advRound} franchi ! Réserve : ${advReserve} XP — choisis pour l'étage ${advRound + 1} :
@@ -3822,12 +3886,12 @@ function advShopOffers(){
     { id: 'insurance', icon: '🛡️', label: '+5% de réserve en cas de défaite', desc: `Game over actuel : ${ADV_GO_BASE_PCT + 5 * advInsuranceCount}% → ${ADV_GO_BASE_PCT + 5 * (advInsuranceCount + 1)}% (permanent, cumulable)`, costPct: 10 },
   ];
   // ➕ Essais permanents : aucune offre aux boutiques 1, 4, 5 et 6 ; +1 aux boutiques 2-3 ; +2 dès la 7.
-  if(p === 2 || p === 3 || p >= 7){
+  if(p === 2 || p === 3){
     offers.push({ id: 'tries', icon: '➕', label: (p <= 4 ? '+1 essai' : '+2 essais'), desc: `Relève ta limite d\u2019essais permanente${advMaxTries ? ` (actuellement ${advMaxTries})` : ''}`, costPct: 20 });
   }
   if(p >= 2){
     offers.push({ id: 'time50', icon: '⏱️', label: '+50% du temps restant', desc: `Rend la moitié de ton temps restant (${advFormatClock(advPalierMs)})`, costPct: 30 });
-    offers.push({ id: 'time3', icon: '⏱️', label: (p <= 6 ? '+5 minutes' : '+3 minutes'), desc: `Ajoute ${p <= 6 ? 5 : 3} minutes à ton horloge de palier`, costPct: 20 });
+    offers.push({ id: 'time3', icon: '⏱️', label: (p <= 7 ? '+5 minutes' : '+3 minutes'), desc: `Ajoute ${p <= 7 ? 5 : 3} minutes à ton horloge de palier`, costPct: 20 });
     if(p >= 4) offers.push({ id: 'tries1', icon: '➕', label: '+1 essai', desc: 'Permanent', costPct: 15 });
   }
   // 😇 Anneau de l'ange (boutiques 3+) : en cas de défaite, rejoue l'étage perdu.
@@ -3850,7 +3914,7 @@ function showAdvShop(){
   document.getElementById('advShopRound').textContent = advRound;
   const mult = advShopMultiplier();
   const shopMult = advShopMultiplier(), shopFee = advCashoutMult();
-  const shopPalName = ['Les Limites', 'Le Temps', 'Challenge', 'L\'Ombre', 'Le Mirage', 'Le Brouillard', 'Le Chaos'][(advPalier() - 1) % 7] || 'Inconnu';
+  const shopPalName = ['Les Limites', 'Le Temps', 'Challenge', 'Le Brouillard', 'Le Mirage', 'L\'Ombre', 'Le Chaos'][(advPalier() - 1) % 7] || 'Inconnu';
   // 📋 v4 : bonus/malus en cours listés dans le récap (ce qui était éparpillé en haut).
   const shopEffects = [];
   if(advMalus && advMalusUntil >= advRound) shopEffects.push(`⚠️ Malus de palier actif : <b>${advMalus.label}</b> (jusqu'à l'étage ${advMalusUntil})`);
@@ -3918,7 +3982,7 @@ function advBuy(id){
     else if(id === 'tries') advMaxTries = (advMaxTries === null ? 40 : advMaxTries + (advPalier() <= 4 ? 1 : 2)); // boutiques 1-3 : +1 essai (v3)
     else if(id === 'tries1') advMaxTries = (advMaxTries === null ? 40 : advMaxTries + 1);
     else if(id === 'time50') advPalierMs += Math.floor(advPalierMs * 0.5); // +50% du temps RESTANT
-    else if(id === 'time3') advPalierMs += (advPalier() <= 6 ? 5 : 3) * 60000; // boutiques 2-3 : +5 min (v3)
+    else if(id === 'time3') advPalierMs += (advPalier() <= 7 ? 5 : 3) * 60000; // boutiques 2-3 : +5 min (v3)
     else if(id === 'angelring') advAngelRing = true; // 😇 rejoue l'étage perdu en cas de défaite
   }
   if(window.testLog) window.testLog('advBuy', { achat: id, cout: cost, reserveApres: advReserve, essaisMax: advMaxTries === null ? -1 : advMaxTries }); // 🧪
@@ -3926,7 +3990,7 @@ function advBuy(id){
 }
 function advShopContinue(){
   // 🚧 Au-delà de l'étage 30 (boutique 6) : les étages suivants ne sont pas encore disponibles.
-  if(advRound >= 30){
+  if(advRound >= 35){
     document.getElementById('advBuildPopup').classList.remove('hidden'); // pop-up (plus de texte en haut)
     return;
   }
@@ -3982,12 +4046,30 @@ function advShopContinue(){
     renderAdvBanner();
     return;
   }
-  if(advRound === 25 && advThemeFor(26) === 'brouillard'){
-    // 🌫️ Palier 6 « Le Brouillard » : entrée après la boutique 5 (étage 26).
-    advIntroShownRound = 26;
+  if(advRound === 30){
+    // 🌀 Palier 7 « Le Chaos » : entrée après la boutique 6 — l'étage 31 propose directement un choix.
+    advIntroShownRound = 31;
+    advIntroNext = 'choices'; // à la fermeture de l'intro : choix pour l'étage 31
+    document.body.classList.remove('adv-palier6');
+    document.body.classList.add('adv-palier7'); // cadre rose néon — palier « Le Chaos »
+    const warn = advMalus && advRound <= advMalusUntil ? `<br><br>⚠️ <b>Malus actif :</b> ${advMalus.label} — ${advMalus.desc}` : '<br><br>✅ Aucun malus actif.';
+    showAdvIntro('LE CHAOS', `Nouveau palier : <b>Le Chaos</b>. 🌀<br><br>
+      <b>Ta situation en entrant dans le palier :</b><br>
+      • Réserve : <b>${advReserve} XP</b><br>
+      • Pendule totale : <b>${advFormatClock(advPalierMs)}</b> (toujours ton temps définitif)<br>
+      • Assurances : <b>${advInsuranceCount}</b>${advAngelRing ? ' · 😇 anneau de l\'ange actif' : ''}${warn}<br><br>
+      <b>Le principe du palier :</b> ta <b>palette est dérangée</b> : couleurs mélangées (une fois ou à chaque essai), <b>jumelles ✦</b> presque identiques, couleurs <b>délavées</b>, corrections ⚫⚪ <b>inversées</b>, palette <b>caméléon</b> 🦎…<br><br>
+      ⚠️ Le code peut contenir des <b>doubles et des triples</b>.<br><br>
+      Chaque choix t'impose un ou plusieurs effets du Chaos, contre un % sur le gain d'étage. Garde la tête froide.`);
+    renderAdvBanner();
+    return;
+  }
+  if(advRound === 15 && advThemeFor(16) === 'brouillard'){
+    // 🌫️ Palier 4 « Le Brouillard » : entrée après la boutique 3 (étage 16).
+    advIntroShownRound = 16;
     advIntroNext = 'stage'; // à la fermeture de l'intro : l'étage 26 démarre direct
-    document.body.classList.remove('adv-palier5');
-    document.body.classList.add('adv-palier6'); // cadre gris-bleu — palier « Le Brouillard »
+    document.body.classList.remove('adv-palier3');
+    document.body.classList.add('adv-palier4'); // cadre gris-bleu — palier « Le Brouillard »
     const warn = advMalus && advRound <= advMalusUntil ? `<br><br>⚠️ <b>Malus actif :</b> ${advMalus.label} — ${advMalus.desc}` : '<br><br>✅ Aucun malus actif.';
     showAdvIntro('LE BROUILLARD', `Nouveau palier : <b>Le Brouillard</b>. 🌫️<br><br>
       <b>Ta situation en entrant dans le palier :</b><br>
@@ -3996,10 +4078,29 @@ function advShopContinue(){
       • Pendule totale : <b>${advFormatClock(advPalierMs)}</b> (toujours ton temps définitif)<br>
       • Assurances : <b>${advInsuranceCount}</b>${advAngelRing ? ' · 😇 anneau de l\'ange actif' : ''}${warn}<br><br>
       <b>Le principe du palier :</b> tes vieilles lignes d'historique <b>se dissolvent dans la brume</b>. Seules les dernières restent nettes ; les précédentes deviennent <b>floues</b> (lisibles en plissant les yeux), puis disparaissent complètement — <b>couleurs ET corrections ensemble</b>.<br><br>
-      🎁 <b>À l'étage 26, aucun danger :</b> 5 lignes nettes, puis un mur de brume <b>toujours lisible en plissant les yeux</b> — rien ne disparaît vraiment. Apprivoise la mécanique !<br><br>
-      ⚠️ <b>À partir de l'étage 27</b>, chaque choix décidera de ta fenêtre : nombre de lignes nettes, flou lisible ou non, corrections cachées… contre un % sur le gain d'étage.<br><br>
+      🎁 <b>À l'étage 16, aucun danger :</b> 5 lignes nettes, puis un mur de brume <b>toujours lisible en plissant les yeux</b> — rien ne disparaît vraiment. Apprivoise la mécanique !<br><br>
+      ⚠️ <b>À partir de l'étage 17</b>, chaque choix décidera de ta fenêtre : nombre de lignes nettes, flou lisible ou non, corrections cachées… contre un % sur le gain d'étage.<br><br>
       ✨ <b>Bonne nouvelle :</b> à la fin de CHAQUE étage (victoire ou défaite), <b>tout l'historique est révélé</b> — le brouillard ne traverse jamais un changement d'étage.<br><br>
       Bonne déduction…`);
+    renderAdvBanner();
+    return;
+  }
+  if(advRound === 25 && advThemeFor(26) === 'ombre'){
+    // Palier 6 « L'Ombre » : entrée après la boutique 5 (étage 26, sans masque).
+    advIntroShownRound = 26;
+    advIntroNext = 'stage'; // à la fermeture de l'intro : l'étage 26 démarre direct
+    document.body.classList.remove('adv-palier5');
+    document.body.classList.add('adv-palier6'); // cadre violet — palier « L'Ombre »
+    const warn = advMalus && advRound <= advMalusUntil ? `<br><br>⚠️ <b>Malus actif :</b> ${advMalus.label} — ${advMalus.desc}` : '<br><br>✅ Aucun malus actif.';
+    showAdvIntro('L\'OMBRE', `Nouveau palier : <b>L'Ombre</b>. 🌑<br><br>
+      <b>Ta situation en entrant dans le palier :</b><br>
+      • Réserve : <b>${advReserve} XP</b><br>
+      • Essais max : <b>${advMaxTries === null ? 'illimité' : advMaxTries}</b><br>
+      • Pendule totale : <b>${advFormatClock(advPalierMs)}</b> (toujours ton temps définitif)<br>
+      • Assurances : <b>${advInsuranceCount}</b>${advAngelRing ? ' · 😇 anneau de l\'ange actif' : ''}${warn}<br><br>
+      <b>Le principe du palier :</b> à chaque étage, tes lignes d'historique seront <b>partiellement masquées</b> — une ou plusieurs couleurs jouées disparaissent derrière un <b>?</b> sombre. Les indices (pins) restent vrais : c'est à toi de <b>mémoriser</b> ce que tu as joué pour raisonner.<br><br>
+      Plus tu acceptes de couleurs masquées, plus la réserve gonfle. Les options D permettent de <b>révéler</b> les masques à un essai donné, contre un malus.<br><br>
+      Bonne mémoire…`);
     renderAdvBanner();
     return;
   }
@@ -4013,11 +4114,12 @@ function advLaunchNextRound(){
   advMirage = null; // 🪞 entrée d'étage directe : pas de choix Mirage → pas de miroir…
   advFloorPct = 0;  // 🎯 pas de choix → pas de bonus de gain
   advShadow = null; advShadowLinePos = []; // 🌑 ni masque : une entrée d'étage directe efface l'Ombre
-  advBrouillard = null; advBrouillardReveal = false; // 🌫️ entrée d'étage directe : fenêtre effacée (sauf intro 26)
+  advBrouillard = null; advBrouillardReveal = false; advChaos = null; // 🌫️ entrée d'étage directe : fenêtre effacée (sauf intro 26)
+  advChaos = null; // 🌀 idem pour le Chaos
   // 🪞 Étage 21 : miroir d'introduction automatique (gratuit, 1/coup).
   if(advRound + 1 === 21 && advThemeFor(21) === 'mirage') advMirage = Object.assign({}, ADV_MIRAGE_AUTO);
   // 🌫️ Étage 26 : brouillard d'introduction automatique (5 nettes, puis brume lisible — jamais caché).
-  if(advRound + 1 === 26 && advThemeFor(26) === 'brouillard') advBrouillard = Object.assign({}, ADV_BROUILLARD_AUTO);
+  if(advRound + 1 === 16 && advThemeFor(16) === 'brouillard') advBrouillard = Object.assign({}, ADV_BROUILLARD_AUTO);
   advRound++;
   advClearMalusIfDone(); // malus de palier consommé si sa fenêtre est passée
   moveLimit = advMaxTries;
@@ -4514,7 +4616,7 @@ updateXpBadgeOrdi();
 function replayVsOrdi(){
   // Si on relance une partie depuis un écran de fin (Monde infini / Aventure),
   // on retrouve le thème et les réglages normaux.
-  document.body.classList.remove('infinite-mode', 'infinite-bg2', 'adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6');
+  document.body.classList.remove('infinite-mode', 'infinite-bg2', 'adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7');
   startGame('userGuesses');
 }
 
@@ -4587,17 +4689,17 @@ function resetToMenu(){
     stopAdvClock();
   }
   advActive = false;
-  advRound = 0; advReserve = 0; advPendingXp = 0; advShopPendingPct = 0; advRunPct = 0; advExitBoostTargets = []; advMirage = null; advAngelRing = false; advStagePalierMs = 0; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false;
+  advRound = 0; advReserve = 0; advPendingXp = 0; advShopPendingPct = 0; advRunPct = 0; advExitBoostTargets = []; advMirage = null; advAngelRing = false; advStagePalierMs = 0; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
   advMaxTries = null; advPalierMs = 0; advPalierBaseMs = 0;
   advInsuranceCount = 0; advMalus = null; advNoGainFloor = 0;
   advDistinct = true; advShopVisited = 0;
-  advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false;
+  advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
   advMalusUntil = 0; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
   advNumbersMode = false; advNumbersMap = null;
   document.getElementById('advChoice').classList.add('hidden');
   document.getElementById('advShop').classList.add('hidden');
   renderAdvBanner();
-  document.body.classList.remove('infinite-mode', 'infinite-bg2', 'adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6'); // sécurité : aucun thème collant au menu
+  document.body.classList.remove('infinite-mode', 'infinite-bg2', 'adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7'); // sécurité : aucun thème collant au menu
   renderInfiniteBanner();
   serieMindActive = false;
   serieMindRound = 1;
@@ -4664,7 +4766,7 @@ function renderHistory(){
   // À la fin de l'étage (victoire ou défaite), advBrouillardReveal révèle TOUT l'historique.
   const fw = advActive && advBrouillard && !advBrouillardReveal ? advBrouillard : null;
   // 🌑 Boule d'Ombre : l'étage 16 (premier étage du palier 4, sans masque) montre la mécanique.
-  const shadowBall = advActive && advTheme() === 'ombre' && advRound === 16;
+  const shadowBall = advActive && advTheme() === 'ombre' && advRound === 26;
   const ballHTML = shadowBall
     ? `<div class="row" style="justify-content:center;gap:10px;">
         <span class="shadow-ball"></span>
@@ -4682,7 +4784,8 @@ function renderHistory(){
     // 🪞 Palier 5 : corrections partielles — les blancs peuvent être cachés
     // (userBlackOnly pour TES lignes, mirrorBlackOnly pour les miroirs).
     const hideWhite = advActive && advMirage && (h.mirror ? advMirage.mirrorBlackOnly : advMirage.userBlackOnly);
-    const showBlack = h.black, showWhite = hideWhite ? 0 : h.white;
+    let showBlack = h.black, showWhite = hideWhite ? 0 : h.white;
+    if(advActive && advChaos && advChaos.swapped){ const _t = showBlack; showBlack = showWhite; showWhite = _t; } // 🔄 Chaos : ⚫⚪ inversés à l'affichage
     for(let i=0;i<showBlack;i++) fpegs.push('<div class="fpeg black"></div>');
     for(let i=0;i<showWhite;i++) fpegs.push('<div class="fpeg white"></div>');
     while(fpegs.length < 4) fpegs.push('<div class="fpeg none"></div>');
@@ -4701,7 +4804,7 @@ function renderHistory(){
       }
     }
     const numTxt = h.mirror ? '🪞' : String(idx+1);
-    return `<div class="row${mirCls}${fogCls}">
+    return `<div class="row${mirCls}${fogCls}${advActive && advChaos && advChaos.dim ? ' chaos-dim' : ''}">
       <span class="num">${numTxt}</span>
       <div class="pegs">${pegs}</div>
       <div class="feedback-mini">${fpegs.join('')}</div>
@@ -4733,8 +4836,47 @@ function selectSlot(idx){
   renderSlots();
 }
 
+// ===== 🌀 Palier 7 « Le Chaos » =====
+function advChaosShuffle(){
+  const a = [...Array(COLORS.length).keys()];
+  for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  advPaletteOrder = a;
+}
+function advChaosSetup(){
+  clearInterval(advCamTimer); advCamTimer = null; advCamIdx = -1; advTwinPairs = [];
+  if(!(advActive && advChaos)){ advPaletteOrder = null; return; }
+  advChaosShuffle();
+  if(advChaos.twins === 'vv') advTwinPairs = [[5, 6]]; // Vert & Violet
+  else if(advChaos.twins === 'double'){                // deux paires aléatoires, disjointes
+    const a = [...Array(COLORS.length).keys()].sort(() => Math.random() - 0.5);
+    advTwinPairs = [[a[0], a[1]], [a[2], a[3]]];
+  }
+  if(advChaos.cameleon){
+    advCamTimer = setInterval(() => {
+      const ua = document.getElementById('userInputArea');
+      if(!advActive || !advChaos || solved || !ua || ua.classList.contains('hidden')){ clearInterval(advCamTimer); advCamTimer = null; advCamIdx = -1; return; }
+      advCamIdx = Math.floor(Math.random() * COLORS.length);
+      do { advCamFake = Math.floor(Math.random() * COLORS.length); } while(advCamFake === advCamIdx);
+      renderPalette();
+      setTimeout(() => { advCamIdx = -1; renderPalette(); }, 1500);
+    }, 4000);
+  }
+}
 function renderPalette(){
   const el = document.getElementById('palette');
+  if(advActive && advChaos && advPaletteOrder && !numberMode && !(advNumbersMode && advNumbersMap)){
+    el.classList.toggle('chaos-dim', !!advChaos.dim);
+    el.innerHTML = advPaletteOrder.map(ci => {
+      const pair = advTwinPairs.find(pr => pr.includes(ci));
+      let css = COLORS[ci].css;
+      if(pair && pair[1] === ci) css = `color-mix(in srgb, ${COLORS[ci].css} 14%, ${COLORS[pair[0]].css})`; // 2ᵉ jumelle : presque identique à la 1ʳᵉ
+      const flip = (ci === advCamIdx);
+      if(flip) css = COLORS[advCamFake].css; // 🦎 faux visage ~1,5 s
+      return `<div class="swatch${pair ? ' twin' : ''}${flip ? ' cam-flip' : ''}" style="background:${COLORS[ci].css};background:${css}" onclick="pickColor(${ci})"${pair || flip ? '' : ` title="${COLORS[ci].name}"`}></div>`;
+    }).join('');
+    return;
+  }
+  el.classList.remove('chaos-dim');
   el.innerHTML = COLORS.slice(0, NB_COULEURS).map((c, idx) => {
     const advNum = advActive && advNumbersMode && advNumbersMap; // malus « chiffres » : palette en chiffres
     if(numberMode || advNum){
@@ -4942,11 +5084,12 @@ function submitUserGuess(){
 
   currentGuess = [null,null,null,null];
   selectedSlot = 0;
+  if(advActive && advChaos && advChaos.shuffleEach){ advChaosShuffle(); renderPalette(); } // 🌀 palette re-mélangée à chaque essai
   renderSlots();
   renderAttemptsLeft();
   document.getElementById('submitGuessBtn').disabled = true;
   const _essais = advActive ? advEssaisUtilises() : history.length; // 🪞 les miroirs gratuits ne consomment pas d'essai
-  setStatus(`Essai ${_essais} : ${fb.black} bien placé(s), ${fb.white} mal placé(s). À toi de rejouer.${mirageAdded ? ` 🪞 ${mirageAdded} ligne${mirageAdded > 1 ? 's' : ''} miroir ajoutée${mirageAdded > 1 ? 's' : ''}${advMirage && advMirage.free ? ' (gratuite' + (mirageAdded > 1 ? 's' : '') + ' 🎁)' : ' (essai' + (mirageAdded > 1 ? 's' : '') + ' consommé' + (mirageAdded > 1 ? 's' : '') + ')'}.` : ''}`);
+  setStatus(`Essai ${_essais} : ${(advActive && advChaos && advChaos.swapped) ? fb.white : fb.black} bien placé(s), ${(advActive && advChaos && advChaos.swapped) ? fb.black : fb.white} mal placé(s)${(advActive && advChaos && advChaos.swapped) ? ' 🔄 (affichage inversé : compte à l\'envers !)' : ''}. À toi de rejouer.${mirageAdded ? ` 🪞 ${mirageAdded} ligne${mirageAdded > 1 ? 's' : ''} miroir ajoutée${mirageAdded > 1 ? 's' : ''}${advMirage && advMirage.free ? ' (gratuite' + (mirageAdded > 1 ? 's' : '') + ' 🎁)' : ' (essai' + (mirageAdded > 1 ? 's' : '') + ' consommé' + (mirageAdded > 1 ? 's' : '') + ')'}.` : ''}`);
 }
 
 function renderAnalysisLoading(){

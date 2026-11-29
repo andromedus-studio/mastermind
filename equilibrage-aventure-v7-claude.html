@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mode Aventure — Équilibrage v6 (plan de Dam)</title>
+<title>Mode Aventure — Équilibrage v7 (valeurs du jeu + palier 7)</title>
 <style>
   :root{ font-family: system-ui, sans-serif; color:#e8e8f0; background:#0d0e14; }
   body{ margin:0; padding:24px; background:#0d0e14; }
@@ -27,6 +27,8 @@
   .th-ombre{ background:rgba(150,120,220,.12); color:#b9a6f0; border:1px solid rgba(150,120,220,.4); }
   .th-mirage{ background:rgba(80,220,200,.12); color:#6fe0cc; border:1px solid rgba(80,220,200,.4); }
   .th-brouillard{ background:rgba(160,180,210,.12); color:#aebfd6; border:1px solid rgba(160,180,210,.4); }
+  .th-peage{ background:rgba(255,215,0,.12); color:#ffd700; border:1px solid rgba(255,215,0,.5); }
+  .th-chaos{ background:rgba(255,45,120,.14); color:#ff2d78; border:1px solid rgba(255,45,120,.5); }
   .th-autre{ background:rgba(255,215,0,.12); color:#ffd700; border:1px solid rgba(255,215,0,.4); }
   .floor{ font-size:14px; font-weight:800; color:#ffd700; margin:14px 0 4px; }
   .opt{ background:#1b1f31; border-radius:6px; padding:7px 10px; margin:6px 0; font-size:12.5px; line-height:1.55; border-left:3px solid #555; }
@@ -80,7 +82,7 @@
 <body>
 <div class="wrap">
 
-<h1>🗺️ Mode Aventure — Équilibrage v6 <span class="badge cl">🧪 BANC D'ESSAI CLAUDE</span> <span class="badge">📊 EV + XP/min</span> <span class="badge cl">🟨 BONUS DE RUN</span> <span class="badge">⚖️ PRUDENT vs RISQUE</span></h1>
+<h1>🗺️ Mode Aventure — Équilibrage v7 <span class="badge cl">🧪 BANC D'ESSAI CLAUDE</span> <span class="badge">📊 EV + XP/min</span> <span class="badge cl">🟨 BONUS DE RUN</span> <span class="badge">⚖️ PRUDENT vs RISQUE</span></h1>
 <p class="muted">Même outil que la v3 (cases à cocher, simulateur, boutiques, export) + <b>4 modèles à basculer</b> pour comparer le jeu actuel à mes propositions, une <b>probabilité de réussite par option</b> avec valeur attendue, un calcul <b>XP/min</b> contre « Joueur vs Ordi », et la tour étendue à <b>50 étages</b>. Rien n'est modifié dans le jeu : tout se teste ici.</p>
 
 <div class="card">
@@ -148,7 +150,7 @@
 <div class="card" style="border:1px dashed rgba(255,215,0,.45);">
   <h3>➕ Pour la suite (au-delà de l'étage 50)</h3>
   <p><button class="btn" id="addPalierBtn">➕ Ajouter un palier (5 étages + boutique)</button> <button class="btn2" id="addFloorBtn">➕ Ajouter 1 étage au dernier palier</button></p>
-  <p class="muted">Les paliers 7 à 10 (étages 31 à 50) sont des copies du cycle 1 (essais → temps → challenge → ombre) : à durcir à la main.</p>
+  <p class="muted">Palier 7 « Le Chaos » (étages 31–35) = ton banc d'essai, modifiable. Palier 8 « Le Péage » (étages 36–40) = proposition modifiable. Les paliers 9 et 10 sont retirés pour le moment.</p>
 </div>
 
 <h2>📤 Exporter tes modifications</h2>
@@ -164,8 +166,9 @@
 <script>
 // ===== Barèmes du JEU (index.html) =====
 var XP_TIERS = [50, 40, 30, 20, 10];
-var PALIER_MULT = { 1:1, 2:1.5, 3:2, 4:2.5, 5:3, 6:3.5 };
-var CASHOUT_MULT = { 1:0.5, 2:0.75, 3:1.0, 4:1.15, 5:1.25 };
+var PALIER_MULT = { 1:1, 2:1.5, 3:2, 4:2.5, 5:3, 6:3.5 };  // jeu actuel. Palier 7 : PAS de valeur dans le jeu (→ ×7 « falaise »). Proposition ci-dessous :
+var PROPOSAL_P7_MULT = 4;  // ✍️ proposition palier 7 (modifiable dans la carte « Palier 7 »)
+var CASHOUT_MULT = { 1:0.25, 2:0.5, 3:0.75, 4:1.0, 5:1.25, 6:1.5 }; // jeu v4 : départ ×0,25, +0,25 par boutique, plafond ×1,5
 var XP_FALLBACK = 5;
 // idx = position dans l'échelle des rangs ; limOther = bonus d'XP « limite 6/8/10 essais » du jeu
 var RANKS = {
@@ -180,12 +183,12 @@ var RANKS = {
   amethyste: { name:'Améthyste',   winBonus:16, idx:8, limOther:35 },
   arcenciel: { name:'Arc-en-ciel', winBonus:18, idx:9, limOther:40 }
 };
-var FLOOR_TRIES = { 1:18, 2:16, 3:14, 4:12 };
-var GREED_TRIES = { 1:16, 2:14, 3:12, 4:10 };
+var FLOOR_TRIES = { 1:18, 2:16, 3:14, 4:14 };
+var GREED_TRIES = { 1:16, 2:14, 3:12, 4:12 };
 var GREED_PCT   = { 1:15, 2:15, 3:20, 4:20 };
 var TEMPS_BLUE  = { 1:5, 2:5, 3:10, 4:10 };
-var THEMES = ['essais','temps','challenge','ombre','mirage','brouillard'];
-var THEMES_FR = { essais:'LES ESSAIS', temps:'LE TEMPS', challenge:'CHALLENGE', ombre:'L\u2019OMBRE', mirage:'LE MIRAGE', brouillard:'LE BROUILLARD', autre:'NOUVEAU THÈME' };
+var THEMES = ['essais','temps','challenge','brouillard','mirage','ombre']; // v7 : Brouillard (palier 4) et Ombre (palier 6) inversés
+var THEMES_FR = { essais:'LES ESSAIS', temps:'LE TEMPS', challenge:'CHALLENGE', ombre:'L\u2019OMBRE', mirage:'LE MIRAGE', brouillard:'LE BROUILLARD', chaos:'LE CHAOS', peage:'LE PÉAGE', autre:'NOUVEAU THÈME' };
 var COUP_F = { 1:1.45, 2:1.45, 3:1.45, 4:1.3, 5:1.15, 6:1, 7:0.85, 8:0.7 };
 var DEFAULT_P = { green:90, red:97, blue:88, gold:92 };
 var S = { model:'claude', consol:'claude', bluecap:'x3', exit:'plan', minutes:3, entryP:97, runbonus:'plan', runcap:15, risk:'reserve', riskK:0.1, cmpUpto:30 };
@@ -239,7 +242,10 @@ function outcome(opt, R, floor, coups){
     gain = stageGain(coups, floor, opt.pct);
     if(S.risk === 'reserve' && opt.type === 'green' && opt.pct > 0) R2 = R + Math.round(R * opt.pct * S.riskK / 100);
   }
-  return { R2: R2, gain: gain, runAdd: runAdd };
+  var toll = 0;
+  if(opt.toll && opt.tollPct > 0){ toll = Math.round(R2 * opt.tollPct / 100 * Math.max(0, coups - (opt.tollFree || 0))); }
+  if(toll){ gain -= toll; }  // 🪙 péage : prélevé sur la réserve à la victoire
+  return { R2: R2, gain: gain, runAdd: runAdd, toll: toll };
 }
 function addRun(cur, add){ return Math.max(-90, Math.min(S.runcap, cur + add)); }
 function gold1Opts(after){
@@ -255,11 +261,11 @@ function planOpts(after){
   var k = ((after - 1) % 5) + 1;
   if(k <= 3) return [
     { l:'A', type:'red', pct:-25, p:97, bonus:'−25% sur le gain d\u2019étage', malus:FLOOR_TRIES[k] + ' essais max (palier)' },
-    { l:'B', type:'green', pct:0, p:93, bonus:'XP classique', malus:GREED_TRIES[k] + ' essais max (palier)' }
+    { l:'B', type:'green', pct:25, p:88, bonus:'+25% sur le gain d\u2019étage', malus:GREED_TRIES[k] + ' essais max (palier)' }
   ];
   return [
-    { l:'A', type:'gold', pct:-25, p:97, bonus:'🟨 −25% sur tous les gains suivants (run)', malus:'14 essais (permanent)' },
-    { l:'B', type:'gold', pct:0, p:93, bonus:'🟨 XP classique (0 %) pour la suite', malus:'12 essais (permanent)' },
+    { l:'A', type:'gold', pct:-25, p:97, bonus:'🟨 −25% sur tous les gains suivants (run)', malus:FLOOR_TRIES[4] + ' essais (permanent)' },
+    { l:'B', type:'gold', pct:0, p:93, bonus:'🟨 XP classique (0 %) pour la suite', malus:GREED_TRIES[4] + ' essais (permanent)' },
     { l:'C', type:'gold', pct:25, p:80, bonus:'🟨 gros bonus +25% sur tous les gains suivants (run)', malus:'8 essais (permanent)' }
   ];
 }
@@ -270,8 +276,8 @@ function applyRunBonusMode(){
   });
 }
 function cashoutMult(n){
-  if(S.exit === 'plan') return Math.round(0.25 * n * 100) / 100;
-  var base = CASHOUT_MULT[n] !== undefined ? CASHOUT_MULT[n] : 1.25;
+  if(S.exit === 'plan') return Math.min(1.5, Math.round(0.25 * n * 100) / 100);
+  var base = CASHOUT_MULT[n] !== undefined ? CASHOUT_MULT[n] : 1.5;
   if(S.exit === 'claude' && n > 5) return Math.round((1.25 + 0.05 * (n - 5)) * 100) / 100;
   return base;
 }
@@ -295,7 +301,9 @@ function vsOrdiXp(coups){
   return base + 15 + rk.limOther + rk.winBonus;
 }
 
-// ===== Options actuelles du jeu =====
+// ===== Options ACTUELLES du jeu (extraites de index.html : tables + ADV_BAL appliquées) =====
+var GAME_OPTS = {"7":[{"l":"A","pct":5,"bonus":"+5% sur le gain d'étage","malus":"−0:30 sur l'horloge du palier","type":"green"},{"l":"B","pct":20,"bonus":"++20% de réserve (immédiat)","malus":"−1:00 sur l'horloge du palier","type":"blue"},{"l":"C","pct":-50,"bonus":"aucun malus","malus":"−50% sur le gain d'étage","type":"red"},{"l":"D","pct":-75,"bonus":"+0:30 sur l'horloge du palier","malus":"−75% sur le gain d'étage","type":"red"}],"8":[{"l":"A","pct":5,"bonus":"+5% sur le gain d'étage","malus":"−0:45 sur l'horloge du palier","type":"green"},{"l":"B","pct":20,"bonus":"++20% de réserve (immédiat)","malus":"−1:30 sur l'horloge du palier","type":"blue"},{"l":"C","pct":-50,"bonus":"aucun malus","malus":"−50% sur le gain d'étage","type":"red"},{"l":"D","pct":-75,"bonus":"+0:45 sur l'horloge du palier","malus":"−75% sur le gain d'étage","type":"red"}],"9":[{"l":"A","pct":5,"bonus":"+5% sur le gain d'étage","malus":"−1:00 sur l'horloge du palier","type":"green"},{"l":"B","pct":20,"bonus":"++20% de réserve (immédiat)","malus":"−1:30 sur l'horloge du palier","type":"blue"},{"l":"C","pct":-50,"bonus":"aucun malus","malus":"−50% sur le gain d'étage","type":"red"},{"l":"D","pct":-75,"bonus":"+1:00 sur l'horloge du palier","malus":"−75% sur le gain d'étage","type":"red"}],"10":[{"l":"A","pct":5,"bonus":"+5% sur le gain d'étage","malus":"−1:00 sur l'horloge du palier","type":"green"},{"l":"B","pct":20,"bonus":"++20% de réserve (immédiat)","malus":"−2:00 sur l'horloge du palier","type":"blue"},{"l":"C","pct":-50,"bonus":"aucun malus","malus":"−50% sur le gain d'étage","type":"red"},{"l":"D","pct":-75,"bonus":"+1:30 sur l'horloge du palier","malus":"−75% sur le gain d'étage","type":"red"}],"12":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"finir l'étage en moins de 3:30","type":"green"},{"l":"B","pct":20,"bonus":"+20% sur le gain d'étage","malus":"finir avec 2 essais de moins","type":"green"},{"l":"C","pct":-50,"bonus":"−50% sur le gain d'étage","malus":"finir l'étage en moins de 4:30","type":"red"}],"13":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"finir l'étage en moins de 3:00","type":"green"},{"l":"B","pct":20,"bonus":"+20% sur le gain d'étage","malus":"finir avec 3 essais de moins","type":"green"},{"l":"C","pct":-50,"bonus":"−50% sur le gain d'étage","malus":"finir en moins de 4:00 ET avec 1 essai de moins","type":"red"},{"l":"D","pct":-100,"bonus":"+3 min sur la pendule totale","malus":"−100% sur le gain d'étage","type":"red"}],"14":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"finir l'étage en moins de 2:30","type":"green"},{"l":"B","pct":20,"bonus":"++20% de réserve (immédiat)","malus":"finir avec 2 essais de moins ET −1 essai permanent","type":"blue"},{"l":"C","pct":-50,"bonus":"−50% sur le gain d'étage","malus":"finir en moins de 3:30 ET avec 1 essai de moins","type":"red"},{"l":"D","pct":-100,"bonus":"geler la pendule totale pendant l'étage 14","malus":"−100% sur le gain d'étage","type":"red"}],"15":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"finir l'étage en moins de 2:00","type":"green"},{"l":"B","pct":20,"bonus":"+20% sur le gain d'étage","malus":"finir avec 3 essais de moins","type":"green"},{"l":"C","pct":-50,"bonus":"−50% sur le gain d'étage","malus":"finir en moins de 2:30 ET avec 1 essai de moins","type":"red"}],"17":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"4 lignes nettes puis 1 floue — cachées dès la 6ᵉ ligne","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"3 lignes nettes puis 1 floue — cachées dès la 5ᵉ ligne","type":"blue"},{"l":"C","pct":-50,"bonus":"−50% sur le gain d'étage","malus":"5 lignes nettes puis 1 floue — cachées dès la 7ᵉ ligne","type":"red"}],"18":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"2 lignes nettes puis 1 floue — cachées dès la 4ᵉ ligne","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"2 lignes nettes — cachées dès la 3ᵉ ligne","type":"blue"},{"l":"C","pct":-75,"bonus":"−75% sur le gain d'étage","malus":"4 lignes nettes puis 2 floues — cachées dès la 7ᵉ ligne","type":"red"}],"19":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"2 lignes nettes puis 1 floue — cachées dès la 4ᵉ ligne","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"1 ligne nette puis 1 floue — cachées dès la 3ᵉ ligne","type":"blue"},{"l":"C","pct":-75,"bonus":"−75% sur le gain d'étage","malus":"3 lignes nettes puis 1 floue — cachées dès la 5ᵉ ligne","type":"red"}],"20":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"2 lignes nettes — cachées dès la 3ᵉ ligne","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"1 ligne nette — cachées dès la 3ᵉ ligne","type":"blue"},{"l":"C","pct":-75,"bonus":"−75% sur le gain d'étage","malus":"3 lignes nettes puis 1 floue — cachées dès la 5ᵉ ligne","type":"red"}],"22":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"1 ligne miroir 🪞 après chacun de tes coups — contient 1 couleur du code BIEN placée — CONSOMME 1 essai","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"1 ligne miroir 🪞 après chacun de tes coups — couleurs totalement aléatoires — CONSOMME 1 essai","type":"blue"},{"l":"C","pct":-50,"bonus":"3 miroirs GRATUITS après chacun de tes coups — couleurs totalement aléatoires","malus":"−50% sur le gain d'étage","type":"red"}],"23":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"1 ligne miroir 🪞 après chacun de tes coups — 4 fois la même couleur — CONSOMME 1 essai","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"1 ligne miroir 🪞 après chacun de tes coups — 4 couleurs distinctes (sans doublons) — CONSOMME 1 essai","type":"blue"},{"l":"C","pct":-10,"bonus":"2 miroirs GRATUITS après chacun de tes coups — couleurs totalement aléatoires","malus":"−10% sur le gain d'étage","type":"red"}],"24":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"1 ligne miroir 🪞 après chacun de tes coups — contient 1 couleur du code MAL placée — CONSOMME 1 essai","type":"green"},{"l":"B","pct":10,"bonus":"+10% sur le gain d'étage","malus":"1 ligne miroir 🪞 après chacun de tes coups — 2 couleurs jouées en doublon — CONSOMME 1 essai","type":"green"},{"l":"C","pct":-75,"bonus":"1 miroir GRATUIT après chacun de tes coups — couleurs totalement aléatoires","malus":"−75% sur le gain d'étage","type":"red"}],"25":[{"l":"A","pct":10,"bonus":"+10% sur le gain d'étage","malus":"1 ligne miroir 🪞 après chacun de tes coups — 1 couleur de la ligne cachée — CONSOMME 1 essai","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"1 ligne miroir 🪞 après chacun de tes coups — 2 couleurs de la ligne cachées — CONSOMME 1 essai","type":"blue"},{"l":"C","pct":-50,"bonus":"1 ligne miroir 🪞 après chacun de tes coups — couleurs totalement aléatoires","malus":"consomme 1 essai ET −50% sur le gain d'étage","type":"red"}],"27":[{"l":"A","pct":15,"bonus":"+15% sur le gain d'étage","malus":"1 couleur masquée (position aléatoire à chaque ligne)","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"2 couleurs masquées (position aléatoire à chaque ligne)","type":"blue"},{"l":"C","pct":-75,"bonus":"aucune couleur masquée","malus":"−75% sur le gain d'étage","type":"red"}],"28":[{"l":"A","pct":15,"bonus":"+15% sur le gain d'étage","malus":"1 couleur masquée (position aléatoire à chaque ligne)","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"2 couleurs masquées (position aléatoire à chaque ligne)","type":"blue"},{"l":"C","pct":-75,"bonus":"aucune couleur masquée","malus":"−75% sur le gain d'étage","type":"red"},{"l":"D","pct":-25,"bonus":"2 couleurs masquées seulement","malus":"−25% sur le gain d'étage — masques révélés au 5ᵉ essai","type":"red"}],"29":[{"l":"A","pct":15,"bonus":"+15% sur le gain d'étage","malus":"2 couleurs masquées (position aléatoire à chaque ligne)","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"2 couleurs masquées (position fixe pour tout l'étage)","type":"blue"},{"l":"C","pct":-75,"bonus":"1 couleur masquée seulement","malus":"−75% sur le gain d'étage","type":"red"},{"l":"D","pct":-10,"bonus":"2 couleurs masquées seulement","malus":"−10% sur le gain d'étage — masques révélés au 7ᵉ essai","type":"red"}],"30":[{"l":"A","pct":15,"bonus":"+15% sur le gain d'étage","malus":"2 couleurs masquées (position fixe pour tout l'étage)","type":"green"},{"l":"B","pct":10,"bonus":"++10% de réserve (immédiat)","malus":"3 couleurs masquées (position aléatoire à chaque ligne)","type":"blue"},{"l":"C","pct":-75,"bonus":"1 couleur masquée seulement","malus":"−75% sur le gain d'étage","type":"red"},{"l":"D","pct":-10,"bonus":"3 couleurs masquées seulement","malus":"−10% sur le gain d'étage — masques révélés au 8ᵉ essai","type":"red"}]};
+// ===== Options actuelles du jeu (ancien code, gardé pour les étages 2-5) =====
 function essaisOpts(after){
   var k = ((after - 1) % 5) + 1;
   var o = [
@@ -378,15 +386,14 @@ var BROUILLARD_OPTS = {
 
 // ===== Structure : paliers → étages (choix) → boutique =====
 function shopItemsFor(p){
-  var items = [
-    { icon:'🛡️', label:'+5% de réserve en cas de défaite (permanent, cumulable)', costPct:10 },
-    { icon:'➕', label:(p <= 3 ? '+1 essai (permanent)' : '+2 essais (permanent)'), costPct:20 }
-  ];
+  // Valeurs du jeu (advShopOffers) : 🛡️ toujours · ➕ essais seulement boutiques 2, 3 et 7+ · ⏱️ dès la 2 · 😇 dès la 3 · 🎲 toujours
+  var items = [ { icon:'🛡️', label:'+5% de réserve en cas de défaite (permanent, cumulable)', costPct:10 } ];
+  if(p === 2 || p === 3 || p >= 7) items.push({ icon:'➕', label:(p <= 4 ? '+1 essai (permanent)' : '+2 essais (permanent)'), costPct:20 });
   if(p >= 2){
     items.push({ icon:'⏱️', label:'+50% du temps restant', costPct:30 });
-    items.push({ icon:'⏱️', label:(p <= 3 ? '+5 minutes sur la pendule totale' : '+3 minutes sur la pendule totale'), costPct:20 });
+    items.push({ icon:'⏱️', label:(p <= 6 ? '+5 minutes sur la pendule totale' : '+3 minutes sur la pendule totale'), costPct:20 });
+    if(p >= 4) items.push({ icon:'➕', label:'+1 essai (permanent)', costPct:15 });
   }
-  if(p >= 4) items.push({ icon:'➕', label:'+1 essai (permanent)', costPct:15 });
   if(p >= 3) items.push({ icon:'😇', label:'Anneau de l\u2019ange — rejoue l\u2019étage perdu au lieu de tout perdre (un seul à la fois)', costPct:30 });
   items.push({ icon:'🎲', label:'+20% de réserve… mais malus aléatoire au prochain palier (annulé si on sort)', costPct:0 });
   return items;
@@ -395,6 +402,7 @@ function shopItemsFor(p){
 function optsFor(theme, target, after, ext){
   var t = ext ? target - 30 : target;
   var o = null;
+  if(theme !== 'essais' && GAME_OPTS[t]) return JSON.parse(JSON.stringify(GAME_OPTS[t]));
   if(theme === 'essais') o = essaisOpts(after);
   else if(theme === 'temps') o = tempsOpts(after);
   else if(theme === 'challenge') o = CHALLENGE_OPTS[t];
@@ -403,9 +411,66 @@ function optsFor(theme, target, after, ext){
   else if(theme === 'brouillard') o = BROUILLARD_OPTS[t];
   return o ? JSON.parse(JSON.stringify(o)) : null;
 }
+// ===== PALIER 8 « LE PÉAGE » (étages 36-40) — PROPOSITION modifiable =====
+// Principe : N essais gratuits par étage ; ensuite chaque essai payant coûte un % de la RÉSERVE, prélevé à la victoire.
+// Dans chaque option : « gratuits » (essais sans péage) et « péage %/essai » sont éditables. Le simulateur applique
+// l'hypothèse « coups par étage » du joueur : péage = max(0, coups − gratuits) × % × réserve.
+var PEAGE_DEFAULT = {
+  36: [ ['A', 'green', 10, 5, 2, 95], ['B', 'green', 25, 5, 4, 88], ['C', 'red', -50, 99, 0, 97], ['D', 'blue', 10, 4, 3, 90] ],
+  37: [ ['A', 'green', 10, 5, 3, 95], ['B', 'green', 25, 5, 5, 88], ['C', 'red', -50, 99, 0, 97], ['D', 'blue', 10, 4, 4, 90] ],
+  38: [ ['A', 'green', 10, 4, 3, 95], ['B', 'green', 25, 4, 6, 88], ['C', 'red', -50, 99, 0, 97], ['D', 'blue', 10, 4, 5, 90] ],
+  39: [ ['A', 'green', 10, 4, 4, 95], ['B', 'green', 25, 4, 7, 88], ['C', 'red', -50, 99, 0, 97], ['D', 'blue', 10, 3, 6, 90] ],
+  40: [ ['A', 'gold', 5, 4, 5, 95], ['B', 'gold', 10, 4, 8, 88], ['C', 'gold', -10, 99, 0, 97] ]
+};
+function peageMalus(free, pct){ return pct > 0 ? '🪙 péage : ' + pct + '% de la réserve par essai dès le ' + (free + 1) + '\u1d49 essai (' + free + ' gratuits)' : 'aucun péage'; }
+function palier8Peage(){
+  var floors = [];
+  for(var t = 36; t <= 40; t++){
+    var opts = PEAGE_DEFAULT[t].map(function(c){
+      var bonus = c[1] === 'blue' ? '++' + c[2] + '% de réserve (immédiat)' : c[1] === 'gold' ? '🟨 ' + (c[2] < 0 ? '−' : '+') + Math.abs(c[2]) + '% sur tous les gains suivants (run)' : (c[2] < 0 ? '−' : '+') + Math.abs(c[2]) + '% sur le gain d\u2019étage';
+      return { l:c[0], type:c[1], pct:c[2], p:c[5], toll:true, tollFree:c[3], tollPct:c[4], bonus:bonus, malus:peageMalus(c[3], c[4]) };
+    });
+    floors.push({ after: t - 1, target: t, opts: opts, note: t === 36 ? '✍️ PALIER 8 « Le Péage » : les premiers essais de l\u2019étage sont gratuits, les suivants coûtent un % de la réserve. Modifie « gratuits » et « péage %/essai » dans chaque option. Étage 40 : choix permanent (🟨 run).' : '' });
+  }
+  return { num: 8, theme: 'peage', custom: true, noEntry: true, ext: false, floors: floors,
+    shop: { after: 40, note: '✍️ Boutique 8 : valeurs du jeu.', items: shopItemsFor(8) } };
+}
+// ===== PALIER 7 « LE CHAOS » (étages 31-35) — d'après ton banc d'essai =====
+// Mécaniques : 🌀 palette mélangée (chaque essai / une fois) · ✦ jumelles Vert/Violet · 🎨 délavées · 🔄 corrections inversées
+// · 🦎 caméléon · ⏱️ pendule raccourcie. doubles ET triples possibles dès l'étage 30 (pas de limite d'essais spécifique : ceux du joueur).
+var CHAOS_OPTS = {   // [lettre, type, %, défi]  — valeurs de ton export v7 (palier 7)
+  31: [ ['A','green',5,'🌀 palette re-mélangée à chaque essai'], ['B','green',15,'🌀 re-mélangée à chaque essai + 🎨 couleurs délavées'], ['C','red',-50,'🌀 palette mélangée une seule fois'] ],
+  32: [ ['A','green',5,'🌀 re-mélangée à chaque essai + ✦ jumelles Vert/Violet'], ['B','green',15,'🌀 re-mélangée + ✦ jumelles + 🎨 délavées'], ['C','red',-50,'🌀 mélangée une fois + ✦ jumelles'] ],
+  33: [ ['A','green',15,'🌀 re-mélangée à chaque essai + ✦✦ DOUBLE jumelles aléatoires (plus de perte de temps)'], ['B','green',20,'🌀 re-mélangée + 🔄 corrections ⚫⚪ inversées (plus de perte de temps)'], ['C','red',-75,'🌀 re-mélangée à CHAQUE essai + 🎨 couleurs délavées'] ],
+  34: [ ['A','green',5,'🌀 re-mélangée + 🦎 palette caméléon'], ['B','green',15,'🌀 re-mélangée + 🦎 caméléon + 🎨 délavées'], ['C','red',-50,'🌀 mélangée une fois + ✦ jumelles'] ],
+  35: [ ['A','green',10,'🌀 re-mélangée + 🦎 caméléon + 🎨 délavées (8 essais) — défi de l\u2019ancienne B, sans perte de temps'], ['B','blue',10,'🌀 re-mélangée + ✦ jumelles + 🦎 caméléon + 🎨 délavées (8 essais) — défi de l\u2019ancienne A, sans perte de temps'], ['C','red',-50,'🌀 re-mélangée à chaque essai + 🦎 caméléon'] ]
+};
+var CHAOS_INTRO = {
+  31: 'Bienvenue dans Le Chaos 🌀 : la palette du bas est mélangée.',
+  32: 'Deux couleurs deviennent jumelles (Vert/Violet quasi identiques).',
+  33: 'Le Chaos dérègle aussi la pendule… et l’affichage des corrections ⚫⚪.',
+  34: 'La palette devient caméléon : une couleur montre un faux visage ~1,5 s.',
+  35: 'Sommet du palier 7 : +1 essai (8), l’option A cumule (allégé) tous les effets du Chaos.'
+};
+function palier7Proposal(){
+  var floors = [];
+  for(var t = 31; t <= 35; t++){
+    var opts = CHAOS_OPTS[t].map(function(c){
+      var tries = '';
+      var bonus = c[1] === 'blue' ? '++' + c[2] + '% de réserve (immédiat)' : (c[2] < 0 ? '−' + Math.abs(c[2]) : '+' + c[2]) + '% sur le gain d\u2019étage';
+      return { l:c[0], type:c[1], pct:c[2], bonus:bonus, malus:c[3] + (tries ? ' — ' + tries : '') };
+    });
+    floors.push({ after: t - 1, target: t, opts: opts, note: '✍️ ' + CHAOS_INTRO[t] });
+  }
+  return { num: 7, theme: 'chaos', custom: true, noEntry: true, ext: false, floors: floors,
+    shop: { after: 35, note: '✍️ Boutique 7 : sans le +2 essais, +5 min au lieu de +3 min (ton retour). Gain de base du palier 7 : ×' + PROPOSAL_P7_MULT + ' proposé (le jeu actuel donnerait ×7 faute de valeur). Étage 30 : doubles ET triples possibles dans le code.',
+      items: shopItemsFor(7).filter(function(i){ return i.label.indexOf('+2 essais') === -1; }).map(function(i){ if(i.label.indexOf('+3 minutes') !== -1) i.label = '+5 minutes sur la pendule totale'; return i; }) } };
+}
 function buildBase(){
   var pals = [];
-  for(var p = 1; p <= 10; p++){
+  for(var p = 1; p <= 8; p++){
+    if(p === 8){ pals.push(palier8Peage()); continue; }
+    if(p === 7){ pals.push(palier7Proposal()); continue; }
     var ext = p > 6;
     var start = (p - 1) * 5 + 1;
     var theme = THEMES[(p - 1) % 6];
@@ -423,6 +488,7 @@ function buildBase(){
   }
   return pals;
 }
+PALIER_MULT[7] = PROPOSAL_P7_MULT; PALIER_MULT[8] = 4.5; // proposition palier 8
 var PALS = buildBase();
 applyRunBonusMode();
 
@@ -439,7 +505,7 @@ function simulate(){
   var snapshots = [], snapAssur = [], snapRun = [], shopSnaps = {}, chosenLog = [];
   PALS.forEach(function(pal, pi){
     var anyChk = pal.floors.some(function(f){ return f.opts.some(function(o){ return o.checked; }); });
-    if(pi > 0 && anyChk && pal.floors.length){
+    if(pi > 0 && anyChk && pal.floors.length && !pal.noEntry){
       var eT = pal.floors[0].after;
       evDeath += surv * (1 - pEntry) * consolation(eT - 1, assur) * reserve;
       surv *= pEntry;
@@ -696,7 +762,22 @@ function optRow(entry, opt){
   pCell.appendChild(pIn);
   var pLbl = document.createElement('span'); pLbl.className = 'pcs'; pLbl.textContent = 'réuss. %';
   pCell.appendChild(pLbl);
-  line.appendChild(pctCell); line.appendChild(pCell); line.appendChild(txt);
+  line.appendChild(pctCell); line.appendChild(pCell);
+  if(opt.toll){
+    var tf = document.createElement('input'); tf.type = 'number'; tf.min = 0; tf.max = 99; tf.step = 1; tf.value = opt.tollFree;
+    var tp = document.createElement('input'); tp.type = 'number'; tp.min = 0; tp.max = 100; tp.step = 1; tp.value = opt.tollPct;
+    function tollSync(){
+      opt.tollFree = Number(tf.value) || 0; opt.tollPct = Number(tp.value) || 0;
+      opt.malus = peageMalus(opt.tollFree, opt.tollPct); mSpan.innerText = ' \u2014 ' + opt.malus; refreshLive(); save();
+    }
+    tf.addEventListener('input', tollSync); tp.addEventListener('input', tollSync);
+    var tfC = document.createElement('span'); tfC.className = 'pctcell'; tfC.appendChild(tf);
+    var tfL = document.createElement('span'); tfL.className = 'pcs'; tfL.textContent = 'gratuits'; tfC.appendChild(tfL);
+    var tpC = document.createElement('span'); tpC.className = 'pctcell'; tpC.appendChild(tp);
+    var tpL = document.createElement('span'); tpL.className = 'pcs'; tpL.textContent = '🪙 péage %/essai'; tpC.appendChild(tpL);
+    line.appendChild(tfC); line.appendChild(tpC);
+  }
+  line.appendChild(txt);
   row.appendChild(line); row.appendChild(simEl);
   return row;
 }
@@ -809,11 +890,11 @@ function renderFloors(){
     title.innerHTML = '🏔️ PALIER ' + pal.num + ' (étages ' + ((pal.num - 1) * 5 + 1) + '–' + pal.shop.after + ') — « ' + THEMES_FR[th] + ' »' +
       ' <span class="theme th-' + th + '">' + THEMES_FR[th] + '</span>' +
       (pal.custom ? ' <span class="badge">PROPOSITION — à équilibrer</span>' : '') +
-      (pal.ext ? ' <span class="badge cl">31+ · copie du cycle — à durcir</span>' : '');
+      (pal.ext ? ' <span class="badge cl">31+ · copie du cycle — à durcir</span>' : '') + (pal.num === 7 ? ' <span class="badge cl">🌀 PALIER 7 — Le Chaos (ton banc d\'essai)</span>' : '');
     floorsHost.appendChild(title);
     if(pal.custom){
       var thSel = document.createElement('select');
-      THEMES.concat(['autre']).forEach(function(t){
+      THEMES.concat(['chaos','peage','autre']).forEach(function(t){
         var o = document.createElement('option'); o.value = t; o.textContent = THEMES_FR[t]; if(pal.theme === t) o.selected = true; thSel.appendChild(o);
       });
       thSel.addEventListener('change', function(){ pal.theme = thSel.value; renderFloors(); save(); });
@@ -891,7 +972,7 @@ document.getElementById('exportBtn').addEventListener('click', function(){
     var coups = Number(coupsSel.value);
     var sim = simulate();
     var out = [];
-    out.push('=== ÉQUILIBRAGE MODE AVENTURE v6 — mes modifs ===');
+    out.push('=== ÉQUILIBRAGE MODE AVENTURE v7 — mes modifs ===');
     out.push('Joueur : rang ' + RANKS[rankSel.value].name + ' · hypothèse ' + coups + ' coups/étage · ' + S.minutes + ' min/étage · réussite étage sans choix ' + S.entryP + '%');
     out.push('Modèles : XP=' + S.model + ' · consolation=' + S.consol + ' · plafond bleu=' + S.bluecap + ' · sortie=' + S.exit + ' · bonus de run=' + S.runbonus + ' (plafond ' + S.runcap + '%) · risque=' + S.risk + ' (k=' + S.riskK + ') (preset : ' + presetSel.value + ')');
     out.push('RUN COCHÉE : ' + fmt(sim.reserve) + ' XP de réserve à l\u2019étage ' + sim.lastTarget + ' (' + sim.chosenLog.length + ' options cochées) · survie ' + (sim.surv * 100).toFixed(0) + '% · valeur attendue ' + fmt(sim.ev) + ' XP');
@@ -932,16 +1013,54 @@ document.getElementById('exportBtn').addEventListener('click', function(){
 });
 
 // ===== Persistance =====
-var LS_KEY = 'bm_equilibrage_v6b';
+var LS_KEY = 'bm_equilibrage_v7';
 function save(){
-  try { localStorage.setItem(LS_KEY, JSON.stringify({ p: PALS, s: S, rank: rankSel.value, coups: coupsSel.value })); } catch(err) {}
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ ver: 8, p: PALS, s: S, rank: rankSel.value, coups: coupsSel.value })); } catch(err) {}
+}
+// ===== Migration de tes modifs (sauvegarde d'une ancienne version) =====
+// Brouillard ↔ Ombre ont été inversés (étages 17-20 ↔ 27-30) : tes réglages suivent leur thème.
+function migTarget(t){ return (t >= 17 && t <= 20) ? t + 10 : (t >= 27 && t <= 30) ? t - 10 : t; }
+function resyncText(o){
+  var sg = (o.pct < 0 ? '\u2212' : '+') + Math.abs(o.pct);
+  ['bonus','malus'].forEach(function(f){
+    var x = o[f] || '';
+    if(o.type === 'blue') x = x.replace(/\+\+\d+% de réserve \(immédiat\)/, '++' + Math.abs(o.pct) + '% de réserve (immédiat)');
+    else x = x.replace(/[+\u2212-]\d+% sur le gain( d.étage)?/, function(m, d){ return sg + '% sur le gain' + (d || ''); });
+    o[f] = x;
+  });
+}
+function migrateOld(base, old){
+  var oldByTarget = {};
+  old.forEach(function(pal){ (pal.floors || []).forEach(function(fl){ oldByTarget[migTarget(fl.target)] = { fl: fl, pal: pal }; }); });
+  base.forEach(function(pal){
+    if(pal.num > 7) return;                       // palier 8 (Péage) : valeurs neuves
+    pal.floors.forEach(function(fl){
+      var src = oldByTarget[fl.target];
+      if(!src) return;
+      fl.opts.forEach(function(o){
+        var oo = (src.fl.opts || []).filter(function(x){ return x.l === o.l; })[0];
+        if(!oo) return;
+        o.type = oo.type; o.pct = oo.pct; if(oo.p !== undefined) o.p = oo.p; o.checked = !!oo.checked;
+        if(pal.num <= 6) resyncText(o);
+      });
+      if(pal.num <= 6 && src.fl.note && src.fl.note.indexOf('\u270d') !== 0) fl.note = src.fl.note; // tes remarques (sauf notes automatiques)
+    });
+    if(pal.num <= 6){
+      var op = old.filter(function(x){ return x.num === pal.num; })[0];
+      if(op && op.shop && op.shop.items){ pal.shop.items = op.shop.items; if(op.shop.note) pal.shop.note = op.shop.note; }
+    }
+  });
+  return base;
 }
 (function load(){
   try {
-    var raw = localStorage.getItem(LS_KEY);
+    var raw = localStorage.getItem(LS_KEY) || localStorage.getItem('bm_equilibrage_v6b');
     if(!raw) return;
     var d = JSON.parse(raw);
-    if(d.p && d.p.length) PALS = d.p;
+    if(d.p && d.p.length){
+      if(d.ver >= 8) PALS = d.p;
+      else PALS = migrateOld(PALS, d.p); // anciennes sauvegardes : on garde TES modifs et on les replace dans la nouvelle structure
+    }
     if(d.s){ for(var k in S){ if(d.s[k] !== undefined) S[k] = d.s[k]; } }
     if(d.rank && RANKS[d.rank]) rankSel.value = d.rank;
     if(d.coups) coupsSel.value = d.coups;
