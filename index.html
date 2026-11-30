@@ -1344,7 +1344,7 @@
   #snowCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: 3; display: none; pointer-events: none; }
   body.theme-noel #snowCanvas { display: block; }
   body.theme-noel { --accent: #ff4d5e; --accent-soft: rgba(255,77,94,0.35); }
-  body.theme-noel .card { animation: noelGlow 6s linear infinite; }
+  body.theme-noel .card { background: rgba(22,18,40,0.60); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: noelGlow 6s linear infinite; }
   @keyframes noelGlow {
     0%, 100% { border-color: rgba(255,77,94,.75); box-shadow: 0 0 18px rgba(255,77,94,.38); }
     33% { border-color: rgba(255,213,79,.75); box-shadow: 0 0 18px rgba(255,213,79,.38); }
@@ -1355,15 +1355,21 @@
   body.theme-tour { --accent: #7ab8ff; --accent-soft: rgba(122,184,255,0.35); }
   @property --tourAng { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
   body.theme-tour .card {
+    position: relative;
     border: 2px solid transparent;
-    background:
-      linear-gradient(rgba(14,12,42,0.97), rgba(14,12,42,0.97)) padding-box,
-      conic-gradient(from var(--tourAng), var(--c0), var(--c3), var(--c2), var(--c5), var(--c4), var(--c6), var(--c7), var(--c1), var(--c0)) border-box;
+    background: rgba(14,12,42,0.50) padding-box; /* fond vraiment transparent : le contour arc-en-ciel est dessiné à part (::before) */
     box-shadow: -7px -7px 20px rgba(255,80,80,0.28), 7px -7px 20px rgba(255,220,60,0.26), 7px 7px 20px rgba(70,160,255,0.28), -7px 7px 20px rgba(190,90,255,0.28), 0 10px 30px rgba(0,0,0,0.38);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  body.theme-tour .card::before {
+    content: ''; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; pointer-events: none;
+    background: conic-gradient(from var(--tourAng), var(--c0), var(--c3), var(--c2), var(--c5), var(--c4), var(--c6), var(--c7), var(--c1), var(--c0));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
     animation: tourAngSpin 9s linear infinite;
   }
   @keyframes tourAngSpin { to { --tourAng: 360deg; } }
-  @media (prefers-reduced-motion: reduce) { body.theme-tour .card { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { body.theme-tour .card::before { animation: none; } }
   .prestige-btn { position: relative; }
   .prestige-next {
     position: absolute; right: -5px; bottom: -5px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box;
@@ -1719,7 +1725,7 @@
   body.theme-gta6 .logo { filter: drop-shadow(0 0 10px rgba(255,62,165,0.45)) drop-shadow(0 0 18px rgba(0,229,255,0.25)) drop-shadow(0 6px 16px rgba(0,0,0,0.5)); }
   body.theme-gta6 .card {
     position: relative;
-    background: rgba(28,12,50,0.84);
+    background: rgba(28,12,50,0.62);
     backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
     border: 1.5px solid #ff3ea5;
     box-shadow: 0 0 0 1px rgba(255,62,165,0.30), 0 0 8px rgba(255,62,165,0.75), 0 0 24px rgba(0,229,255,0.35), inset 0 0 10px rgba(255,138,61,0.18), 0 10px 30px rgba(0,0,0,0.38);
@@ -1847,6 +1853,14 @@
   .duel-banner-slot .player-banner-frame { container-type: inline-size; }
   .duel-banner-slot .player-banner-name { font-size: 11px; font-size: 7.5cqw; }
   .duel-banner-slot .player-banner-sub { font-size: 9px; font-size: 6cqw; margin-top: 1px; }
+  /* Bannière Tour Chromatique (néon) : la plaque centrale accueille pseudo + niveau/étoile ; pas de cadre rectangulaire autour (glow transparent) */
+  .player-banner-tier-tour50 .player-banner-frame,
+  .player-banner-tier-noel .player-banner-frame { background: none !important; box-shadow: none !important; border-radius: 0; overflow: visible; }
+  .player-banner-tier-tour50 .player-banner-overlay { top: 68.6%; width: 31%; line-height: 1.15; }
+  .player-banner-tier-tour50 .player-banner-overlay .player-banner-name { font-size: 12px; font-size: min(13px, 3.1vw); letter-spacing: .3px; }
+  .player-banner-tier-tour50 .player-banner-overlay .player-banner-sub { font-size: 9px; font-size: min(10px, 2.4vw); margin-top: 0; }
+  .duel-banner-slot .player-banner-tier-tour50 .player-banner-overlay .player-banner-name { font-size: 7px; font-size: 5.2cqw; }
+  .duel-banner-slot .player-banner-tier-tour50 .player-banner-overlay .player-banner-sub { font-size: 6px; font-size: 4cqw; }
   .duel-opponent-status { text-align: center; font-size: 12px; color: var(--ink-dim); margin-bottom: 14px; }
 
   .btn-text-danger {
