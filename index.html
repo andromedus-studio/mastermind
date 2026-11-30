@@ -6063,7 +6063,7 @@ let playerPrestigeCache = {};
 let playerGta6Cache = {};
 let myGta6 = false; try{ myGta6 = localStorage.getItem('brainmind_gta6') === '1'; }catch(e){}
 let myGta6SyncBlocked = false, gta6Writing = false, gta6Initialized = false;
-function gta6On(pseudo){ if(!pseudo) return false; if(pseudo === myPseudo) return myGta6; return !!playerGta6Cache[pseudo]; }
+function gta6On(pseudo){ if(!pseudo || themeLocked('gta6')) return false; if(pseudo === myPseudo) return myGta6; return !!playerGta6Cache[pseudo]; }
 // --- Tour Chromatique terminée (étage 50) : fond animé + badge ---
 // Donnée : players/<pseudo>/stats/tour50 = true (écrite par markTour50Done à la fin de l'étage 50).
 let playerTour50Cache = {};
@@ -6080,13 +6080,15 @@ let noelPreview = false;
 try{ const q = new URLSearchParams(location.search).get('noel'); if(q === '1') localStorage.setItem('bm_noel_preview', '1'); else if(q === '0') localStorage.removeItem('bm_noel_preview'); noelPreview = localStorage.getItem('bm_noel_preview') === '1'; }catch(e){}
 // Piloté depuis l'admin (config/noel.mode) : 'on' = libéré pour tous (par défaut), 'auto' = du 1er déc. au 6 janv., 'off' = verrouillé.
 let noelMode = 'on';
+let themeModes = { gta6: 'on', tour: 'on' }; // piloté depuis l'admin (config/themes/<id>/mode) : 'on' = libéré, 'off' = verrouillé
+function themeLocked(id){ return themeModes[id] === 'off'; }
 function noelAvailable(){ if(noelPreview) return true; if(noelMode === 'off') return false; if(noelMode === 'on') return true; const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); }
 // Par défaut (aucun choix fait) : actif en décembre, sauf si GTA VI ou le thème Tour est déjà choisi.
 function noelThemeOn(){ if(!noelAvailable()) return false; if(myNoelPref === null) return !myGta6 && !myTourPrefs.theme; return myNoelPref === true; }
 function noelOn(pseudo){ if(!pseudo || !noelAvailable()) return false; if(pseudo === myPseudo) return noelThemeOn(); return !!playerNoelCache[pseudo]; }
 function tourPrefsOf(pseudo){ if(pseudo === myPseudo) return myTourPrefs; return playerTourPrefsCache[pseudo] || {}; }
-function tourThemeOn(){ return tour50On(myPseudo) && myTourPrefs.theme === true; }
-function tourBannerOn(pseudo){ return tour50On(pseudo) && (pseudo === myPseudo ? myTourPrefs.theme === true : tourPrefsOf(pseudo).banner === true); }
+function tourThemeOn(){ return !themeLocked('tour') && tour50On(myPseudo) && myTourPrefs.theme === true; }
+function tourBannerOn(pseudo){ return !themeLocked('tour') && tour50On(pseudo) && (pseudo === myPseudo ? myTourPrefs.theme === true : tourPrefsOf(pseudo).banner === true); }
 function tourKey(pseudo){ return `${tour50On(pseudo) ? 1 : 0}${tourBannerOn(pseudo) ? 1 : 0}${noelOn(pseudo) ? 1 : 0}`; }
 function tour50Count(pseudo){ const v = playerTour50Cache[pseudo]; const n = (typeof v === 'number') ? Math.floor(v) : (v ? 1 : 0); return Math.max(n, (tour50Preview && pseudo === myPseudo) ? 1 : 0); }
 function tour50On(pseudo){ return tour50Count(pseudo) > 0; }
@@ -6384,12 +6386,14 @@ function setupLiveConfig(){
   // 1) déverrouille le Tour Chromatique pour les testeurs (badge « Accès test »),
   // 2) journalise chaque gain d'XP et chaque événement de l'Aventure en détail
   //    dans players/<pseudo>/testLog (consultable dans la fiche joueur de l'admin).
-  onValue(ref(db, 'config/noel'), (snap) => {
-    const v = snap.val(), m = v && v.mode;
-    const nm = (m === 'off' || m === 'auto') ? m : 'on';
-    if(nm === noelMode) return;
-    noelMode = nm;
-    try{ currentRankTheme = '__refresh__'; applyRankTheme(); reapplyTourTheme(); if(!document.getElementById('themesScreen')?.classList.contains('hidden')) renderThemesPanel(); }catch(e){}
+  onValue(ref(db, 'config/themes'), (snap) => {
+    const v = snap.val() || {};
+    const md = (id) => (v[id] && v[id].mode) || 'on';
+    const nm = (md('noel') === 'off' || md('noel') === 'auto') ? md('noel') : 'on';
+    const g = md('gta6') === 'off' ? 'off' : 'on', t = md('tour') === 'off' ? 'off' : 'on';
+    if(nm === noelMode && g === themeModes.gta6 && t === themeModes.tour) return;
+    noelMode = nm; themeModes.gta6 = g; themeModes.tour = t;
+    try{ currentRankTheme = '__refresh__'; applyRankTheme(); reapplyTourTheme(); if(!document.getElementById('themesScreen').classList.contains('hidden')) renderThemesPanel(); refreshGta6Button(); }catch(e){}
   }, () => {});
   onValue(ref(db, 'config/advTest'), (snap) => {
     advTestMode = !!snap.val();
@@ -7316,7 +7320,7 @@ function applyRankTheme(tier){
     : rankIndex(tier) >= rankIndex('emerald') ? 'theme-emerald'
     : rankIndex(tier) >= rankIndex('gold') ? 'theme-gold'
     : null;
-  const wanted = myGta6 ? 'theme-gta6' : (tourThemeOn() ? 'theme-tour' : (noelThemeOn() ? 'theme-noel' : rankWanted)); // GTA VI > Tour > Noël > thème de rang
+  const wanted = gta6On(myPseudo) ? 'theme-gta6' : (tourThemeOn() ? 'theme-tour' : (noelThemeOn() ? 'theme-noel' : rankWanted)); // GTA VI > Tour > Noël > thème de rang
   if(wanted === currentRankTheme) return;
   document.body.classList.remove('theme-gold', 'theme-emerald', 'theme-saphir', 'theme-rubis', 'theme-rubellite', 'theme-amethyste', 'theme-arcenciel', 'theme-gta6', 'theme-tour', 'theme-noel');
   if(wanted) document.body.classList.add(wanted);
@@ -7416,8 +7420,8 @@ function renderThemesPanel(){
   const noelAv = noelAvailable();
   body.innerHTML =
     themeRow('thNoel', '🎄', 'Thème de Noël', noelAv ? 'Fond de Noël, neige qui tombe, cadres lumineux et bannière avec sapin, renne et guirlandes.' : 'Actuellement indisponible.', noelAv && noelThemeOn(), !noelAv) +
-    themeRow('thGta6', '🌴', 'Thème GTA VI', 'Fond d\'écran et bannière GTA VI, visibles de tous.', !!myGta6, false) +
-    themeRow('thTourTheme', '🌌', 'Thème Tour Chromatique', unlocked ? 'Fond animé avec les 8 billes, cadres 8 couleurs et bannière Tour à la place de ta bannière de rang.' : 'Termine la Tour (étage 50) pour le débloquer.', unlocked && myTourPrefs.theme === true, !unlocked) +
+    themeRow('thGta6', '🌴', 'Thème GTA VI', themeLocked('gta6') ? 'Actuellement indisponible.' : 'Fond d\'écran et bannière GTA VI, visibles de tous.', !!myGta6 && !themeLocked('gta6'), themeLocked('gta6')) +
+    themeRow('thTourTheme', '🌌', 'Thème Tour Chromatique', themeLocked('tour') ? 'Actuellement indisponible.' : unlocked ? 'Fond animé avec les 8 billes, cadres 8 couleurs et bannière Tour à la place de ta bannière de rang.' : 'Termine la Tour (étage 50) pour le débloquer.', unlocked && !themeLocked('tour') && myTourPrefs.theme === true, !unlocked || themeLocked('tour')) +
     `<div class="theme-note">Le badge 🗼 reste affiché à côté de ton niveau quand tu as terminé la Tour.</div>`;
 }
 function openThemesPanel(){

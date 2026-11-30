@@ -88,7 +88,7 @@
       <button id="reserveBtn">&#128737;&#65039; R&#233;server un pseudo</button>
       <button id="infiniteBtn">&#9854;&#65039; S&#233;rie infinie</button>
       <button id="advTestBtn">&#129514; Test Aventure</button>
-      <button id="noelBtn">&#127876; Thème Noël</button>
+      <button id="noelBtn">&#127912; Thèmes</button>
       <button id="towerBtn">&#128508; Tour Chromatique</button>
     </div>
     <div class="tablewrap">
@@ -309,7 +309,7 @@ function render(){
   const ann = (DATA.config || {}).announcement;
   if(ann && ann.text) stats.push(['\ud83d\udce3', String(ann.title || ann.text).slice(0, 30)]);
   { const n = tour50Players().length; if(n) stats.push(['🗼 Tour terminée', n + ' joueur' + (n > 1 ? 's' : '')]); }
-  { const nm = ((DATA.config || {}).noel || {}).mode; if(nm === 'off' || nm === 'auto') stats.push(['\ud83c\udf84 No\u00ebl', nm === 'off' ? 'VERROUILL\u00c9' : 'AUTO (d\u00e9cembre)']); }
+  { const off = THEMES_ADMIN.filter(t => themeModeOf((DATA.config || {}).themes, t.id) !== 'on'); if(off.length) stats.push(['\ud83c\udfa8 Th\u00e8mes', off.map(t => t.icon + (themeModeOf((DATA.config || {}).themes, t.id) === 'off' ? '\ud83d\udd12' : '\ud83d\udcc5')).join(' ')]); }
   if((DATA.config || {}).advTest) stats.push(['\ud83e\uddec\ufe0f Test Aventure', 'ACTIF \u00b7 journal XP en marche']);
   $('summary').innerHTML = stats.map(([l, v]) => `<div class="stat"><b>${v}</b><span class="muted">${esc(l)}</span></div>`).join('');
   $('rows').innerHTML = shown.map(r => {
@@ -675,35 +675,43 @@ async function openAdvTestPanel(){
 }
 $('advTestBtn').onclick = openAdvTestPanel;
 
-// ---------------- 🎄 Thème de Noël (config/noel) ----------------
-// mode 'on' = libéré pour tous (défaut), 'auto' = du 1er décembre au 6 janvier, 'off' = verrouillé.
-async function openNoelPanel(){
-  let cur = null;
-  try { cur = (await get(ref(db, 'config/noel'))).val(); } catch(e) {}
-  const mode = (cur && (cur.mode === 'off' || cur.mode === 'auto')) ? cur.mode : 'on';
-  const opt = (m, label, desc) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;cursor:pointer;"><input type="radio" name="noelMode" value="${m}" ${mode === m ? 'checked' : ''} style="margin-top:3px"><span><b>${label}</b><br><span class="muted" style="font-size:12px">${desc}</span></span></label>`;
+// ---------------- 🎨 Thèmes du jeu (config/themes/<id>/mode) ----------------
+// Chaque thème peut être libéré ('on'), verrouillé ('off') ; Noël a aussi le mode 'auto' (1er déc. → 6 janv.).
+// Appliqué en direct chez tous les joueurs. Pour ajouter un futur thème : une ligne dans THEMES_ADMIN + son id côté jeu.
+const THEMES_ADMIN = [
+  { id: 'noel', icon: '\ud83c\udf84', name: 'Th\u00e8me de No\u00ebl', auto: true, desc: 'Fond de No\u00ebl, neige, cadres lumineux et banni\u00e8re.' },
+  { id: 'gta6', icon: '\ud83c\udf34', name: 'Th\u00e8me GTA VI', auto: false, desc: 'Fond et banni\u00e8re GTA VI.' },
+  { id: 'tour', icon: '\ud83c\udf0c', name: 'Th\u00e8me Tour Chromatique', auto: false, desc: 'Fond anim\u00e9 et banni\u00e8re Tour (joueurs ayant termin\u00e9 la Tour).' }
+];
+function themeModeOf(cfg, id){ const m = cfg && cfg[id] && cfg[id].mode; return (m === 'off' || (m === 'auto' && id === 'noel')) ? m : 'on'; }
+async function openThemesAdminPanel(){
+  let cur = {};
+  try { cur = (await get(ref(db, 'config/themes'))).val() || {}; } catch(e) {}
+  const block = (t) => {
+    const mode = themeModeOf(cur, t.id);
+    const r = (m, label) => `<label style="display:inline-flex;gap:5px;align-items:center;margin-right:14px;cursor:pointer;"><input type="radio" name="th_${t.id}" value="${m}" ${mode === m ? 'checked' : ''}>${label}</label>`;
+    return `<div style="border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 12px;margin:8px 0;">
+      <div><b>${t.icon} ${t.name}</b></div><div class="muted" style="font-size:12px;margin:2px 0 6px">${t.desc}</div>
+      ${r('on', '\u2705 Lib\u00e9r\u00e9')}${t.auto ? r('auto', '\ud83d\udcc5 Auto (d\u00e9c.)') : ''}${r('off', '\ud83d\udd12 Verrouill\u00e9')}</div>`;
+  };
   $('modal').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <h2 style="margin:0">\ud83c\udf84 Th\u00e8me de No\u00ebl</h2>
+      <h2 style="margin:0">\ud83c\udfa8 Th\u00e8mes du jeu</h2>
       <button id="mClose">\u2715</button>
     </div>
-    <p class="muted" style="font-size:12px;margin-top:6px;">Fond de No\u00ebl, neige, cadres lumineux et banni\u00e8re. Le joueur l'active ou non dans la bulle \u00ab Th\u00e8mes \u00bb. Le changement est appliqu\u00e9 en direct chez tous les joueurs.</p>
-    ${opt('on', '\u2705 Lib\u00e9r\u00e9 pour tous', 'Disponible maintenant, quelle que soit la date.')}
-    ${opt('auto', '\ud83d\udcc5 Automatique', 'Disponible seulement du 1er d\u00e9cembre au 6 janvier.')}
-    ${opt('off', '\ud83d\udd12 Verrouill\u00e9', 'Indisponible pour tout le monde (le th\u00e8me et les banni\u00e8res de No\u00ebl disparaissent).')}
-    <div class="actions"><button class="primary" id="noelSave">Enregistrer</button></div>`;
+    <p class="muted" style="font-size:12px;margin-top:6px;">Lib\u00e9r\u00e9 = les joueurs peuvent l'activer dans la bulle \u00ab Th\u00e8mes \u00bb. Verrouill\u00e9 = indisponible pour tous (th\u00e8me et banni\u00e8re disparaissent). Appliqu\u00e9 en direct.</p>
+    ${THEMES_ADMIN.map(block).join('')}
+    <div class="actions"><button class="primary" id="thSave">Enregistrer</button></div>`;
   $('modalWrap').classList.remove('hidden');
   $('mClose').onclick = closeModal;
-  $('noelSave').onclick = async () => {
-    const m = (document.querySelector('input[name="noelMode"]:checked') || {}).value || 'on';
-    try {
-      await set(ref(db, 'config/noel'), { mode: m, at: Date.now() });
-      toast('Th\u00e8me de No\u00ebl : ' + (m === 'on' ? 'lib\u00e9r\u00e9' : m === 'auto' ? 'automatique (d\u00e9cembre)' : 'verrouill\u00e9') + '.');
-      closeModal(); await loadAll();
-    } catch(e){ toast('Impossible : ' + (e.code || e.message), true); }
+  $('thSave').onclick = async () => {
+    const out = {};
+    THEMES_ADMIN.forEach(t => { const el = document.querySelector(`input[name="th_${t.id}"]:checked`); out[t.id] = { mode: el ? el.value : 'on', at: Date.now() }; });
+    try { await set(ref(db, 'config/themes'), out); toast('Th\u00e8mes enregistr\u00e9s \u2014 appliqu\u00e9s en direct.'); closeModal(); await loadAll(); }
+    catch(e){ toast('Impossible : ' + (e.code || e.message), true); }
   };
 }
-$('noelBtn').onclick = openNoelPanel;
+$('noelBtn').onclick = openThemesAdminPanel;
 
 // ---------------- 🗼 Tour Chromatique : gestion de la « Tour terminée » (stats/tour50) ----------------
 // Un joueur marqué « Tour terminée » reçoit dans le jeu le fond animé derrière sa bannière
