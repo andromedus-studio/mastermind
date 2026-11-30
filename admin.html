@@ -88,6 +88,7 @@
       <button id="reserveBtn">&#128737;&#65039; R&#233;server un pseudo</button>
       <button id="infiniteBtn">&#9854;&#65039; S&#233;rie infinie</button>
       <button id="advTestBtn">&#129514; Test Aventure</button>
+      <button id="noelBtn">&#127876; Thème Noël</button>
       <button id="towerBtn">&#128508; Tour Chromatique</button>
     </div>
     <div class="tablewrap">
@@ -308,6 +309,7 @@ function render(){
   const ann = (DATA.config || {}).announcement;
   if(ann && ann.text) stats.push(['\ud83d\udce3', String(ann.title || ann.text).slice(0, 30)]);
   { const n = tour50Players().length; if(n) stats.push(['🗼 Tour terminée', n + ' joueur' + (n > 1 ? 's' : '')]); }
+  { const nm = ((DATA.config || {}).noel || {}).mode; if(nm === 'off' || nm === 'auto') stats.push(['\ud83c\udf84 No\u00ebl', nm === 'off' ? 'VERROUILL\u00c9' : 'AUTO (d\u00e9cembre)']); }
   if((DATA.config || {}).advTest) stats.push(['\ud83e\uddec\ufe0f Test Aventure', 'ACTIF \u00b7 journal XP en marche']);
   $('summary').innerHTML = stats.map(([l, v]) => `<div class="stat"><b>${v}</b><span class="muted">${esc(l)}</span></div>`).join('');
   $('rows').innerHTML = shown.map(r => {
@@ -672,6 +674,36 @@ async function openAdvTestPanel(){
   };
 }
 $('advTestBtn').onclick = openAdvTestPanel;
+
+// ---------------- 🎄 Thème de Noël (config/noel) ----------------
+// mode 'on' = libéré pour tous (défaut), 'auto' = du 1er décembre au 6 janvier, 'off' = verrouillé.
+async function openNoelPanel(){
+  let cur = null;
+  try { cur = (await get(ref(db, 'config/noel'))).val(); } catch(e) {}
+  const mode = (cur && (cur.mode === 'off' || cur.mode === 'auto')) ? cur.mode : 'on';
+  const opt = (m, label, desc) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;cursor:pointer;"><input type="radio" name="noelMode" value="${m}" ${mode === m ? 'checked' : ''} style="margin-top:3px"><span><b>${label}</b><br><span class="muted" style="font-size:12px">${desc}</span></span></label>`;
+  $('modal').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <h2 style="margin:0">\ud83c\udf84 Th\u00e8me de No\u00ebl</h2>
+      <button id="mClose">\u2715</button>
+    </div>
+    <p class="muted" style="font-size:12px;margin-top:6px;">Fond de No\u00ebl, neige, cadres lumineux et banni\u00e8re. Le joueur l'active ou non dans la bulle \u00ab Th\u00e8mes \u00bb. Le changement est appliqu\u00e9 en direct chez tous les joueurs.</p>
+    ${opt('on', '\u2705 Lib\u00e9r\u00e9 pour tous', 'Disponible maintenant, quelle que soit la date.')}
+    ${opt('auto', '\ud83d\udcc5 Automatique', 'Disponible seulement du 1er d\u00e9cembre au 6 janvier.')}
+    ${opt('off', '\ud83d\udd12 Verrouill\u00e9', 'Indisponible pour tout le monde (le th\u00e8me et les banni\u00e8res de No\u00ebl disparaissent).')}
+    <div class="actions"><button class="primary" id="noelSave">Enregistrer</button></div>`;
+  $('modalWrap').classList.remove('hidden');
+  $('mClose').onclick = closeModal;
+  $('noelSave').onclick = async () => {
+    const m = (document.querySelector('input[name="noelMode"]:checked') || {}).value || 'on';
+    try {
+      await set(ref(db, 'config/noel'), { mode: m, at: Date.now() });
+      toast('Th\u00e8me de No\u00ebl : ' + (m === 'on' ? 'lib\u00e9r\u00e9' : m === 'auto' ? 'automatique (d\u00e9cembre)' : 'verrouill\u00e9') + '.');
+      closeModal(); await loadAll();
+    } catch(e){ toast('Impossible : ' + (e.code || e.message), true); }
+  };
+}
+$('noelBtn').onclick = openNoelPanel;
 
 // ---------------- 🗼 Tour Chromatique : gestion de la « Tour terminée » (stats/tour50) ----------------
 // Un joueur marqué « Tour terminée » reçoit dans le jeu le fond animé derrière sa bannière
