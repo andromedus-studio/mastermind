@@ -902,12 +902,12 @@
   .infinite-choice { margin-bottom: 14px; }
   /* 🚪 Corrections v4 : les pop-ups de la Tour s'affichent EN VRAIES POP-UP (overlay centré),
      plus « en haut » de la page. .hidden (display:none !important) reste prioritaire. */
-  #advExitPopup, #advCashConfirm, #advBuildPopup, #modeConfirm {
+  #advExitPopup, #advCashConfirm, #advBuildPopup, #modeConfirm, #advMalusPopup, #advIntro.as-popup {
     position: fixed; inset: 0; z-index: 10000;
     background: rgba(8,6,12,0.9); display: flex; align-items: center; justify-content: center; padding: 20px;
   }
   #advExitPopup .infinite-choice-panel, #advCashConfirm .infinite-choice-panel,
-  #advBuildPopup .infinite-choice-panel, #modeConfirm .infinite-choice-panel {
+  #advBuildPopup .infinite-choice-panel, #modeConfirm .infinite-choice-panel, #advMalusPopup .infinite-choice-panel, #advIntro.as-popup .infinite-choice-panel {
     background: #1c1628; border: 1px solid rgba(255,215,0,0.35); max-width: 480px; width: 100%;
     box-shadow: 0 0 40px rgba(255,45,120,.25); margin: 0;
   }
@@ -983,6 +983,43 @@
     background-image: url('images/aventure-palier7.png');
     background-size: cover; background-position: center center; background-repeat: no-repeat;
   }
+
+  /* ⬜ SALLE BLANCHE (malus) : fond blanc, aucun texte, seulement le plateau, les essais (points) et les lettres A/B/C/D */
+  #wTimeBar { display: none; position: fixed; top: 0; left: 0; right: 0; height: 3px; background: #222; transform-origin: left center; z-index: 9999; pointer-events: none; }
+  body.adv-white-clock #wTimeBar { display: block; }
+  body.adv-white { background: #f6f5f1 !important; color: #222; }
+  body.adv-white .bg-photo, body.adv-white .bg-overlay, body.adv-white #tourBgCanvas, body.adv-white #snowCanvas { display: none !important; }
+  body.adv-white #ranksInfoBtn, body.adv-white #gta6Btn { display: none !important; }
+  body.adv-white .logo-secret-hit, body.adv-white .subtitle, body.adv-white .my-banner-wrap, body.adv-white .presence-bar,
+  body.adv-white #advBanner, body.adv-white #status, body.adv-white #analysisPanel, body.adv-white .current-row .label,
+  body.adv-white #replayBtn, body.adv-white #legend, body.adv-white .row .num { display: none !important; }
+  body.adv-white .card { background: #e9e8e3 !important; border: 1px solid rgba(0,0,0,.16) !important; box-shadow: 0 6px 22px rgba(0,0,0,.08) !important; animation: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  body.adv-white .app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; }
+  body.adv-white .card::before, body.adv-white .card::after { display: none !important; }
+  body.adv-white .row { background: rgba(0,0,0,.05); }
+  body.adv-white .peg, body.adv-white .swatch, body.adv-white .slot { border-color: rgba(0,0,0,.30) !important; }
+  body.adv-white .slot { background: rgba(0,0,0,.04); }
+  /* corrections comme dans le jeu : rouge = bien placée · blanche cerclée de noir = mal placée */
+  body.adv-white .fpeg.white { background: #fff; box-shadow: inset 0 0 0 1.5px #111; }
+  body.adv-white .attempts-left { display: flex !important; justify-content: center; gap: 7px; margin: 6px 0 10px; font-size: 0; }
+  body.adv-white .wdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #222; opacity: .55; }
+  body.adv-white #submitGuessBtn { font-size: 0; background: #fff; border: 1px solid rgba(0,0,0,.3); color: #222; box-shadow: none; }
+  body.adv-white #submitGuessBtn::after { content: '✓'; font-size: 22px; }
+  body.adv-white #game > .btn.secondary[onclick^="askModeChange"] { font-size: 0; background: transparent; border: none; box-shadow: none; opacity: .3; }
+  body.adv-white #game > .btn.secondary[onclick^="askModeChange"]::after { content: '↩'; font-size: 16px; color: #222; }
+  /* panneaux (choix, intro, boutique, popups) : lisibles sur blanc */
+  body.adv-white .infinite-choice-panel { background: #fff; border: 1px solid rgba(0,0,0,.14); box-shadow: none; color: #222; }
+  body.adv-white .infinite-choice-label, body.adv-white .infinite-choice-msg, body.adv-white #advShop, body.adv-white #advIntro { color: #222; }
+  body.adv-white .infinite-choice-round { color: #222; text-shadow: none; }
+  body.adv-white .infinite-choice-panel .btn.secondary { background: #fff; color: #222; border: 1px solid rgba(0,0,0,.25); box-shadow: none; }
+  body.adv-white .infinite-choice-panel [style*="#ffd700"], body.adv-white .infinite-choice-panel [style*="color:#f0eef6"] { color: #5a4400 !important; }
+  body.adv-white .infinite-choice-panel [style*="#ff8a80"] { color: #b3261e !important; }
+  body.adv-white .infinite-choice-panel .muted { color: #666; }
+  /* choix aveugle : A B C D seulement */
+  #advChoice.blind .infinite-choice-label, #advChoice.blind .infinite-choice-round, #advChoice.blind .infinite-choice-msg { display: none; }
+  #advChoice.blind .infinite-choice-panel { background: transparent !important; border: none !important; box-shadow: none !important; }
+  #advChoice.blind #advChoiceBtns { flex-direction: row !important; justify-content: center; gap: 16px !important; margin-top: 8px !important; }
+  #advChoice.blind .wletter { width: 68px; height: 68px; border-radius: 50%; padding: 0; font-size: 26px !important; font-weight: 800; text-align: center !important; background: #fff !important; color: #222 !important; border: 1.5px solid rgba(0,0,0,.35) !important; box-shadow: none !important; }
   body.adv-palier7 .game-card, body.adv-palier7 .card {
     border-color: rgba(255,45,120,.6) !important;
     box-shadow: 0 0 24px rgba(255,45,120,.35);
@@ -1881,6 +1918,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
 </head>
 <body>
+<div id="wTimeBar" aria-hidden="true"></div>
 <!-- ═══════════════ ÉCRAN DE LANCEMENT : fondu studio → artwork du jeu + bouton Jouer ═══════════════ -->
 <style>
   #splashScreen {
@@ -2170,6 +2208,17 @@
           <button class="btn secondary" id="advResumeBack" style="width:100%;margin-top:12px;min-height:50px;font-size:17px;" onclick="window.advHideResumePopup && window.advHideResumePopup()">↩️ Retour</button>
         </div>
       </div>
+      <!-- 🛡️ Confirmation avant d'effacer la sauvegarde de la Tour -->
+      <div id="advDeleteConfirm" class="hidden duel-overlay" style="z-index:10001;" onclick="if(event.target === this) window.advResumeDeleteCancel()">
+        <div class="card duel-card">
+          <div class="duel-title">🗑️ Effacer la sauvegarde ?</div>
+          <p class="duel-sub" id="advDeleteMsg"></p>
+          <div class="duel-confirm-row" style="margin-top:14px;">
+            <button class="btn" onclick="window.advResumeDeleteCancel()">↩️ Annuler</button>
+            <button class="btn secondary" onclick="window.advResumeDeleteConfirmed()">🗑️ Oui, effacer</button>
+          </div>
+        </div>
+      </div>
       <button class="mode-btn" onclick="trainingMode=false; analysisMode=false; startGame('userGuesses')">
         <span class="xp-plus-badge" id="xpBadgeOrdi">XP</span>
         <span class="big">🔍 Joueur vs Ordi</span>
@@ -2282,6 +2331,16 @@
         </div>
       </div>
 
+      <!-- ⚠️ Détail du malus actif (clic sur le malus) -->
+      <div class="infinite-choice hidden" id="advMalusPopup" style="z-index:10000;" onclick="if(event.target === this) this.classList.add('hidden')">
+        <div class="infinite-choice-panel">
+          <div class="infinite-choice-label">⚠️ MALUS DE PALIER</div>
+          <div class="infinite-choice-round" id="advMalusPopupTitle" style="font-size:20px;letter-spacing:.04em;color:#ff8a80;text-shadow:none;margin-top:6px;"></div>
+          <div class="infinite-choice-msg" id="advMalusPopupMsg" style="white-space:normal;line-height:1.7;margin-top:10px;"></div>
+          <button class="btn" style="margin-top:16px;" onclick="document.getElementById('advMalusPopup').classList.add('hidden')">✅ OK</button>
+        </div>
+      </div>
+
       <!-- 🚪 Pop-up de sortie depuis la boutique : sauvegarder / encaisser / annuler -->
       <div class="infinite-choice hidden" id="advExitPopup" style="z-index:10000;">
         <div class="infinite-choice-panel">
@@ -2348,6 +2407,12 @@
             <button class="btn secondary" style="padding:6px 10px;" onclick="devTime()">⏱ +5 min</button>
             <button class="btn secondary" style="padding:6px 10px;" onclick="devTries()">🎯 +5 essais</button>
           </div>
+          <div style="display:flex; gap:6px; justify-content:center; align-items:center; margin-top:12px; flex-wrap:wrap;">
+            <select id="devMalusSel" onchange="window.devForcedMalus = this.value || null" style="padding:6px 8px;border-radius:8px;background:#1c1628;color:#fff;border:1px solid rgba(255,255,255,.3);max-width:210px;"><option value="">🎲 Malus : aléatoire</option></select>
+            <input id="devFloorIn" type="number" min="1" max="35" value="6" style="width:62px;padding:6px 8px;border-radius:8px;background:#1c1628;color:#fff;border:1px solid rgba(255,255,255,.3);">
+            <button class="btn secondary" style="padding:6px 10px;" onclick="devJump()">🚀 Aller à l'étage</button>
+          </div>
+          <p class="muted" style="font-size:11px;margin:6px 0 0;text-align:center;">Le malus choisi s'applique au saut ET au 🎲 des boutiques. Palier = étage 6, 11, 16, 21, 26, 31. Pendant une Tour en cours.</p>
           <p class="muted" style="font-size:11px;margin:8px 0 0;text-align:center;">Pour tester vite : tape "dev" pour masquer.</p>
         </div>
       </div>
@@ -2882,6 +2947,8 @@ function advShadowPosFor(idx){
 }
 let advTimeFrozen = false;       // gel de la pendule totale pour l'étage en cours
 let advMalusUntil = 0;           // dernier étage couvert par le malus de palier en cours
+let advMalusFrom = 0;            // premier étage couvert par le malus de palier en cours
+let advWhiteShopOn = false;      // ⬜ boutique blanche (suite de la salle blanche) : tout à moitié prix
 let advIntroNext = null;          // action après fermeture de l'intro (ex: 'choices')
 let advIntroShownRound = 0;       // étage dont l'intro a déjà été affichée
 let advIntroPrevHidden = {};      // état du plateau avant l'intro (restauré à la fermeture)
@@ -2905,6 +2972,8 @@ function startAdvClock(){
     if(!advActive){ stopAdvClock(); return; }
     // Gel : la pendule totale est figée pour l'étage (option D de l'étage 14).
     if(!advTimeFrozen) advPalierMs = Math.max(0, endAt - Date.now());
+    const wb = document.getElementById('wTimeBar'); // ⬜ salle blanche : fine barre de temps, sans texte
+    if(wb) wb.style.transform = 'scaleX(' + Math.max(0, Math.min(1, advPalierMs / Math.max(advPalierBaseMs || 1, advPalierMs))) + ')';
     const el = document.getElementById('advClock');
     if(el){
       el.textContent = advFormatClock(advPalierMs);
@@ -2932,6 +3001,9 @@ function stopAdvClock(){
   if(advClockInterval){ clearInterval(advClockInterval); advClockInterval = null; }
 }
 function renderAdvBanner(){
+  const wn = advWhiteNow();
+  document.body.classList.toggle('adv-white', wn);
+  document.body.classList.toggle('adv-white-clock', wn && advClockTheme(advTheme()));
   const el = document.getElementById('advBanner');
   if(!el) return;
   if(!advActive){ el.classList.add('hidden'); el.innerHTML = ''; return; }
@@ -2961,7 +3033,7 @@ function renderAdvBanner(){
   // 🧊 Gel de la pendule
   if(advTimeFrozen) html += chip('rgba(140,220,255,.5)', `🧊 pendule gelée`);
   // ⚠️ Malus actif du palier
-  if(advMalus && advRound <= advMalusUntil) html += chip('rgba(255,138,128,.7)', `⚠️ ${advMalus.label}`);
+  if(advMalus && advRound <= advMalusUntil) html += `<span onclick="advShowMalusPopup()" style="cursor:pointer;" title="Voir le détail du malus">${chip('rgba(255,138,128,.7)', `⚠️ ${advMalus.label} ℹ️`)}</span>`;
   // 🌑 Masques de l'étage (palier 4 « L'Ombre »)
   if(advShadow && advPalier() === 6){
     const revealed = advShadow.revealAt !== null && history.length >= advShadow.revealAt;
@@ -2994,29 +3066,41 @@ function renderAdvBanner(){
 // Malus aléatoires (boutiques, annoncés avant le début du palier suivant)
 // Pool complet des malus (const partagée : tirage en boutique ET reconstitution à la reprise).
 const ADV_MALUS_POOL = [
-  { id: 'minus1min', label: '−1 min à chaque étage du prochain palier', desc: 'Chaque étage du palier enlève 1 minute à l\'horloge.' },
-  { id: 'minus1try', label: '−1 essai (permanent)', desc: 'Ta limite d\'essais permanente baisse de 1.' },
+  { id: 'minus1min', label: '−30 s à chaque étage du prochain palier', desc: 'Chaque étage du palier enlève 30 secondes à l\'horloge.' },
+  { id: 'minus1try', label: '−1 essai pendant le prochain palier', desc: 'Pendant tout le prochain palier, tu as 1 essai de moins par étage (ta limite normale revient ensuite).' },
   { id: 'doubles', label: 'Couleurs multiples possibles', desc: 'Le code secret peut contenir des doublons pendant le prochain palier.' },
-  { id: 'noC', label: 'Pas d\'option C (aucun malus)', desc: 'L\'option −25% sans malus n\'est pas proposée pendant tout le prochain palier.' },
+  { id: 'noC', label: 'Seulement les options A et B', desc: 'L\'option C n\'est pas proposée pendant tout le prochain palier : tu choisis uniquement entre A et B.' },
   { id: 'nogain', label: 'Un étage sans gain d\'XP', desc: 'Un étage du prochain palier ne rapportera pas d\'XP en réserve.' },
+  { id: 'white', label: '⬜ La salle blanche', desc: 'Pendant tout le prochain palier : fond blanc, plus aucun texte, défis aveugles et choix A / B / C / D sans description (bonus et défis s\'appliquent quand même).' },
   { id: 'numbers', label: 'Couleurs remplacées par des chiffres (0-99)', desc: 'Pendant tout le prochain palier, les couleurs sont remplacées par des chiffres aléatoires (0-99) qui changent à chaque étage.' },
 ];
-function advRollMalus(startRound){
+// ⬜ Salle blanche : actif du premier au dernier étage du palier (et pendant la boutique blanche qui suit).
+function advWhiteNow(){
+  return !!(advActive && ((advMalus && advMalus.id === 'white' && advRound >= advMalusFrom && advRound <= advMalusUntil) || advWhiteShopOn));
+}
+// Limite d'essais effective : −1 pendant la fenêtre du malus « −1 essai » (palier seulement, pas permanent).
+function advTriesNow(){
+  if(advMaxTries !== null && advMalus && advMalus.id === 'minus1try' && advRound <= advMalusUntil) return Math.max(3, advMaxTries - 1);
+  return advMaxTries;
+}
+function advRollMalus(startRound, forcedId){
   const fullPool = ADV_MALUS_POOL;
   // Pool selon la boutique : boutique 1 (startRound 6) PAS de malus « chiffres » ;
-  // boutiques 2 et 3 (startRound 11/16) PAS de malus « −1 min/étage » (palier Temps seulement).
+  // « −30 s/étage » possible à toutes les boutiques (tous les paliers avec horloge).
   let pool = fullPool;
   if(startRound <= 6) pool = fullPool.filter(m => m.id !== 'numbers');
-  else pool = fullPool.filter(m => m.id !== 'minus1min');
-  const m = pool[Math.floor(Math.random() * pool.length)];
+  if(advThemeFor(startRound) === 'chaos') pool = pool.filter(m => m.id !== 'numbers'); // pas de malus « chiffres » pendant Le Chaos
+  if(advMaxTries === null) pool = pool.filter(m => m.id !== 'minus1try'); // pas de limite d'essais : « −1 essai » n'aurait aucun effet
+  // 🛠️ Mode dev : malus imposé (paramètre ou choix du panneau dev), sinon tirage normal.
+  const fid = forcedId || ((typeof isDevMode === 'function' && isDevMode() && window.devForcedMalus) ? window.devForcedMalus : null);
+  const m = (fid && fullPool.find(x => x.id === fid)) || pool[Math.floor(Math.random() * pool.length)];
   // Fenêtre du malus : il couvre TOUT le palier qui vient (startRound .. startRound+4)
   // et est automatiquement effacé à la fin de cette fenêtre (advClearMalusIfDone).
   // Remplacement propre : on efface d'abord TOUT l'état de l'ancien malus.
   advDistinct = true; advNoGainFloor = 0; advNumbersMode = false; advNumbersMap = null;
-  advMalusUntil = startRound + 4;
+  advMalusUntil = startRound + 4; advMalusFrom = startRound;
   if(m.id === 'nogain') advNoGainFloor = startRound + Math.floor(Math.random() * 5); // un étage du palier
   if(m.id === 'doubles') advDistinct = false;
-  if(m.id === 'minus1try' && advMaxTries !== null) advMaxTries = Math.max(5, advMaxTries - 1);
   if(m.id === 'numbers') advNumbersMode = true; // couleurs -> chiffres 0-99 pour tout le palier
   advMalus = m;
   renderAdvBanner();
@@ -3026,7 +3110,7 @@ function advRollMalus(startRound){
 function advClearMalusIfDone(){
   if(advMalus && advRound > advMalusUntil){
     advMalus = null; advDistinct = true; advNoGainFloor = 0;
-    advNumbersMode = false; advNumbersMap = null; advMalusUntil = 0;
+    advNumbersMode = false; advNumbersMap = null; advMalusUntil = 0; advMalusFrom = 0;
   }
 }
 // Palier « chiffres » : mapping couleur -> chiffre 0-99, retiré à chaque étage.
@@ -3106,6 +3190,7 @@ function showAdvIntro(title, msg){
 }
 function closeAdvIntro(){
   document.getElementById('advIntro').classList.add('hidden');
+  document.getElementById('advIntro').classList.remove('as-popup');
   // Restauration du plateau (état d'avant l'intro).
   const lg = document.getElementById('legend');
   const ua = document.getElementById('userInputArea');
@@ -3144,7 +3229,7 @@ window.closeAdvIntro = closeAdvIntro;
 // pendule totale déjà restaurée au niveau de début d'étage).
 function advRingReplay(){
   advShadowLinePos = []; // nouveau puzzle : nouvelles positions de masques
-  moveLimit = advMaxTries;
+  moveLimit = advTriesNow();
   if(advChallenge && advChallenge.round === advRound){
     advChallengeStart = Date.now();
     if(advChallenge.maxAttempts !== undefined) moveLimit = advChallenge.maxAttempts;
@@ -3203,7 +3288,7 @@ function startAdventure(){
   advInsuranceCount = 0; advMalus = null; advNoGainFloor = 0;
   advDistinct = true; advShopVisited = 0;
   advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
-  advMalusUntil = 0; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
+  advMalusUntil = 0; advMalusFrom = 0; advWhiteShopOn = false; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
   advNumbersMode = false; advNumbersMap = null; advShopBought = {};
   advClearSavedRun(); // une nouvelle run remplace l'ancienne sauvegarde
   advSavedMoveLimit = moveLimit;
@@ -3224,7 +3309,7 @@ function endAdvRun(){
   advInsuranceCount = 0; advMalus = null; advNoGainFloor = 0;
   advDistinct = true; advShopVisited = 0;
   advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
-  advMalusUntil = 0; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
+  advMalusUntil = 0; advMalusFrom = 0; advWhiteShopOn = false; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
   advNumbersMode = false; advNumbersMap = null;
   moveLimit = advSavedMoveLimit;
   stopAdvClock();
@@ -3241,7 +3326,7 @@ function advSaveRun(){
     maxTries: advMaxTries === null ? -1 : advMaxTries,
     palierMs: advPalierMs, palierBaseMs: advPalierBaseMs,
     insurance: advInsuranceCount,
-    malusId: advMalus ? advMalus.id : null, malusUntil: advMalusUntil,
+    malusId: advMalus ? advMalus.id : null, malusUntil: advMalusUntil, malusFrom: advMalusFrom,
     noGainFloor: advNoGainFloor,
     shopVisited: advShopVisited, shopBought: advShopBought,
     exitBoostTargets: advExitBoostTargets, mirage: advMirage, floorPct: advFloorPct, runPct: advRunPct, brouillard: advBrouillard, chaos: advChaos,
@@ -3269,7 +3354,7 @@ async function resumeAdventure(){
   advPalierMs = s.palierMs || 0; advPalierBaseMs = s.palierBaseMs || 0;
   advInsuranceCount = s.insurance || 0;
   advMalus = s.malusId ? (ADV_MALUS_POOL.find(m => m.id === s.malusId) || null) : null;
-  advMalusUntil = s.malusUntil || 0; advNoGainFloor = s.noGainFloor || 0;
+  advMalusUntil = s.malusUntil || 0; advMalusFrom = s.malusFrom || 0; advNoGainFloor = s.noGainFloor || 0;
   // Réapplication des effets du malus (doubles = doublons autorisés, numbers = mode chiffres).
   advDistinct = !(advMalus && advMalus.id === 'doubles');
   advNumbersMode = !!(advMalus && advMalus.id === 'numbers');
@@ -3283,9 +3368,9 @@ async function resumeAdventure(){
   advRunPct = Number(s.runPct) || 0;
   advFloorPct = Number(s.floorPct) || 0; // 🎯 % de gain de l'étage en cours (reprise de run)
   advShopPendingPct = s.pendingPct || 0; advAngelRing = !!s.angelRing;
-  moveLimit = advMaxTries;
+  moveLimit = advTriesNow();
   // Thème visuel du palier courant.
-  document.body.classList.remove('adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7');
+  document.body.classList.remove('adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7', 'adv-white', 'adv-white-clock');
   const p = Math.min(advPalier(), 7);
   if(p >= 1) document.body.classList.add('adv-palier' + p);
   // Écrans : menu caché, plateau affiché, boutique rouverte (le temps est en pause
@@ -3351,7 +3436,16 @@ async function advResumeContinue(){
   advHideResumePopup();
   await resumeAdventure();
 }
-async function advResumeDelete(){
+function advResumeDelete(){
+  // 🛡️ Protégé : une confirmation est demandée avant d'effacer la sauvegarde.
+  const r = (document.getElementById('advResumeRound') || {}).textContent || '';
+  const m = document.getElementById('advDeleteMsg');
+  if(m) m.innerHTML = `Ta sauvegarde${r ? ` (étage <b>${r}</b>)` : ''} sera <b>définitivement perdue</b> et une nouvelle Tour démarrera à l'étage 1.`;
+  document.getElementById('advDeleteConfirm').classList.remove('hidden');
+}
+function advResumeDeleteCancel(){ document.getElementById('advDeleteConfirm').classList.add('hidden'); }
+async function advResumeDeleteConfirmed(){
+  document.getElementById('advDeleteConfirm').classList.add('hidden');
   advHideResumePopup();
   advClearSavedRun();
   startAdventure(); // nouvelle run tout de suite
@@ -3360,6 +3454,8 @@ window.advShowResumePopup = advShowResumePopup;
 window.advHideResumePopup = advHideResumePopup;
 window.advResumeContinue = advResumeContinue;
 window.advResumeDelete = advResumeDelete;
+window.advResumeDeleteCancel = advResumeDeleteCancel;
+window.advResumeDeleteConfirmed = advResumeDeleteConfirmed;
 // Les options après chaque étage — A/B/C (+D au palier Temps). % sur la réserve.
 // NB : les limites d'essais sont indexées sur l'étage QUI VIENT DE SE TERMINER
 // (après l'étage 1 on entre à l'étage 2 avec 20/16 essais, etc.).
@@ -3641,6 +3737,10 @@ function advChoiceSet(){
   if(theme !== 'essais') opts.forEach(o => advBalDisplay(o, advRound + 1)); // ⚖️ valeurs du simulateur
   // Affichage dans l'ordre alphabétique : A, B, C, D.
   opts.sort((a, b) => a.l.localeCompare(b.l));
+  // Malus « Seulement les options A et B » : tout ce qui n'est pas A ou B est retiré (C, D…), quel que soit le palier.
+  if(advMalus && advMalus.id === 'noC' && advRound + 1 <= advMalusUntil){
+    for(let i = opts.length - 1; i >= 0; i--) if(opts[i].l !== 'A' && opts[i].l !== 'B') opts.splice(i, 1);
+  }
   return opts;
 }
 function applyAdvChoice(letter){
@@ -3753,10 +3853,10 @@ function applyAdvChoice(letter){
       else { advApplyGain(tt, letter, tSpec.pct, 0); advPalierMs -= (tSpec.cutMs || 0); }
     } else { advApplyGain(tt, letter, -50, 0); } // filet de sécurité (ancien C)
   }
-  if(advMalus && advMalus.id === 'minus1min' && (advRound + 1) <= advMalusUntil && advThemeFor(advRound + 1) === 'temps') advPalierMs -= 60000; // malus : −1 min par étage, palier Temps seulement
+  if(advMalus && advMalus.id === 'minus1min' && (advRound + 1) <= advMalusUntil && advClockTheme(advThemeFor(advRound + 1))) advPalierMs -= 30000; // malus : −30 s par étage, tous les paliers à horloge
   advRound++;
   advClearMalusIfDone(); // malus de palier consommé si sa fenêtre est passée
-  moveLimit = advMaxTries;
+  moveLimit = advTriesNow();
   advStagePalierMs = advPalierMs; // 😇 snapshot pendule début d'étage (anneau de l'ange)
   // Palier 3 : l'étage démarre — pendule du défi et limite d'essais du défi.
   if(advChallenge && advChallenge.round === advRound){
@@ -3871,6 +3971,10 @@ function showAdvChoices(){
       ${warn ? `<br><span style="color:#ff8a80;">⚠️ ${warn}</span>` : ''}
       <br><span style="color:#ffd700;">${prev}</span>
     </button>`;}).join('');
+  // ⬜ Salle blanche : seules les lettres sont affichées (bonus et défis s'appliquent quand même).
+  const blind = advActive && advMalus && advMalus.id === 'white' && advRound >= advMalusFrom && advRound < advMalusUntil;
+  document.getElementById('advChoice').classList.toggle('blind', !!blind);
+  if(blind) document.getElementById('advChoiceBtns').innerHTML = opts.map(c => `<button class="btn secondary wletter" onclick="applyAdvChoice('${c.l}')">${c.l}</button>`).join('');
   document.getElementById('advChoice').classList.remove('hidden');
 }
 function advDefeat(reason){
@@ -3936,6 +4040,7 @@ function advShopOffers(){
 function showAdvShop(){
   stopAdvClock(); // le temps est en pause hors manche
   advSaveRun(); // 🔐 point de sauvegarde : la run peut être quittée et reprise ici
+  if(advMalus && advMalus.id === 'white' && advRound === advMalusUntil) advWhiteShopOn = true; // ⬜ la salle blanche vient d'être terminée : boutique blanche
   const offers = advShopOffers();
   document.getElementById('advShopRound').textContent = advRound;
   const mult = advShopMultiplier();
@@ -3943,7 +4048,7 @@ function showAdvShop(){
   const shopPalName = ['Les Limites', 'Le Temps', 'Challenge', 'Le Brouillard', 'Le Mirage', 'L\'Ombre', 'Le Chaos'][(advPalier() - 1) % 7] || 'Inconnu';
   // 📋 v4 : bonus/malus en cours listés dans le récap (ce qui était éparpillé en haut).
   const shopEffects = [];
-  if(advMalus && advMalusUntil >= advRound) shopEffects.push(`⚠️ Malus de palier actif : <b>${advMalus.label}</b> (jusqu'à l'étage ${advMalusUntil})`);
+  if(advMalus && advMalusUntil >= advRound) shopEffects.push(`<span onclick="advShowMalusPopup()" style="cursor:pointer;text-decoration:underline dotted;">⚠️ Malus de palier actif : <b>${advMalus.label}</b> (jusqu'à l'étage ${advMalusUntil}) ℹ️</span>`);
   if(!advDistinct) shopEffects.push('⚠️ Doubles / TRIPLES possibles dans le code');
   if(advNumbersMode) shopEffects.push('🔢 Couleurs remplacées par des chiffres');
   if(advMirage && advMirage.count > 0) shopEffects.push(`🪞 Mirage : ${advMirage.count} miroir${advMirage.count > 1 ? 's' : ''} par coup${advMirage.free ? ' (gratuits)' : ''}`);
@@ -3955,7 +4060,7 @@ function showAdvShop(){
   if(advShopPendingPct) shopEffects.push(`🎁 Bonus en attente : +${advShopPendingPct}% au prochain étage terminé (annulé si tu sors maintenant)`);
   if(advAngelRing) shopEffects.push('😇 Anneau de l\'ange équipé (annule une défaite)');
   document.getElementById('advShopMsg').innerHTML =
-    `<div style="margin:2px 0 4px;">Boutique ${advShopVisited + 1}${advClockTheme(advTheme()) ? ` · ⏱ ${advFormatClock(advPalierMs)} restant` : ''}</div>
+    `${advWhiteShopOn ? '<div style="margin:2px 0 8px;padding:8px 10px;border:2px solid #222;border-radius:12px;background:#fff;color:#222;text-align:center;font-weight:800;letter-spacing:.12em;">⬜ BOUTIQUE BLANCHE — TOUT À MOITIÉ PRIX</div>' : ''}<div style="margin:2px 0 4px;">Boutique ${advShopVisited + 1}${advClockTheme(advTheme()) ? ` · ⏱ ${advFormatClock(advPalierMs)} restant` : ''}</div>
      <div style="padding:10px 12px;border:2px solid #ffd700;border-radius:12px;background:rgba(255,215,0,.10);text-align:center;">
        <div style="font-size:12px;opacity:.85;">🏢 Étage ${advRound} · 💰 Réserve actuelle</div>
        <div style="font-size:26px;font-weight:800;color:#ffd700;line-height:1.2;">${advReserve} XP</div>
@@ -3970,11 +4075,12 @@ function showAdvShop(){
      </div>
      <div id="advShopBuild"></div>`;
   document.getElementById('advShopItems').innerHTML = offers.map(o => {
-    const cost = o.costPct ? Math.max(1, Math.floor(advReserve * o.costPct / 100)) : 0; // min 1 XP : rien de gratuit, même à réserve 0
+    const pctEff = advWhiteShopOn ? o.costPct / 2 : o.costPct;
+    const cost = o.costPct ? Math.max(1, Math.floor(advReserve * pctEff / 100)) : 0; // min 1 XP : rien de gratuit, même à réserve 0
     const bought = advShopBought[o.id] || (o.id === 'angelring' && advAngelRing); // 😇 anneau : un seul à la fois, case grisée si déjà possédé
     const disabled = (bought || (!o.risky && advReserve < cost)) ? 'opacity:.45;pointer-events:none;' : '';
     return `<button class="btn secondary" style="width:100%;text-align:left;${disabled}" onclick="advBuy('${o.id}')">
-      <b style="color:#ffd700;">${o.icon} ${o.label}</b> ${o.risky ? (bought ? '— ✅ déjà acheté' : '') : `— <b>${cost} XP</b> (${o.costPct}%)${bought ? ' ✅ déjà acheté' : ''}`}<br><span style="font-size:11px;">${o.desc}</span>
+      <b style="color:#ffd700;">${o.icon} ${o.label}</b> ${o.risky ? (bought ? '— ✅ déjà acheté' : '') : `— <b>${cost} XP</b> (${pctEff}%)${bought ? ' ✅ déjà acheté' : ''}`}<br><span style="font-size:11px;">${o.desc}</span>
     </button>`;
   }).join('');
   document.getElementById('advShopContinue').textContent = `▶️ Continuer la Tour`;
@@ -3989,7 +4095,7 @@ function advShopMultiplier(){
 function advBuy(id){
   const o = advShopOffers().find(x => x.id === id);
   if(!o || advShopBought[id]) return; // un seul achat par item et par boutique
-  const cost = o.costPct ? Math.max(1, Math.floor(advReserve * o.costPct / 100)) : 0; // min 1 XP : rien de gratuit, même à réserve 0
+  const cost = o.costPct ? Math.max(1, Math.floor(advReserve * (advWhiteShopOn ? o.costPct / 2 : o.costPct) / 100)) : 0; // min 1 XP : rien de gratuit, même à réserve 0
   if(!o.risky && advReserve < cost) return;
   advShopBought[id] = true;
   if(o.risky){
@@ -4001,6 +4107,7 @@ function advBuy(id){
       <b style="color:#ff8a80;font-size:16px;">${m.label}</b><br><br>
       ${m.desc}<br><br>
       <span class="muted">Le +20% de réserve s'appliquera au moment où tu continues vers l'étage suivant. Si tu sors maintenant, le bonus et le malus sont annulés.</span>`);
+    document.getElementById('advIntro').classList.add('as-popup'); // 🪟 vrai pop-up centré (plus « en haut » de la page)
     // Pas de ligne de statut : la popup annonce déjà le malus (évite le doublon).
   } else {
     advReserve -= cost;
@@ -4014,6 +4121,13 @@ function advBuy(id){
   if(window.testLog) window.testLog('advBuy', { achat: id, cout: cost, reserveApres: advReserve, essaisMax: advMaxTries === null ? -1 : advMaxTries }); // 🧪
   showAdvShop();
 }
+function advShowMalusPopup(){
+  if(!advMalus) return;
+  document.getElementById('advMalusPopupTitle').textContent = advMalus.label;
+  document.getElementById('advMalusPopupMsg').innerHTML = `${advMalus.desc}<br><br><span class="muted">Actif de l'étage ${advMalusFrom} à l'étage ${advMalusUntil}.</span>`;
+  document.getElementById('advMalusPopup').classList.remove('hidden');
+}
+window.advShowMalusPopup = advShowMalusPopup;
 function advShopContinue(){
   // 🚧 Au-delà de l'étage 30 (boutique 6) : les étages suivants ne sont pas encore disponibles.
   if(advRound >= 35){
@@ -4021,13 +4135,13 @@ function advShopContinue(){
     return;
   }
   document.getElementById('advShop').classList.add('hidden');
+  advWhiteShopOn = false; // ⬜ la boutique blanche se ferme
   advTimeFrozen = false; // 🧊 aucun gel ne survit à une sortie de boutique
   // Les achats en attente (ex. +20% gamble) ne s'appliquent qu'en continuant.
   if(advShopPendingPct){
     advReserve = Math.floor(advReserve * (1 + advShopPendingPct / 100));
     // Le malus a déjà été tiré à l'achat (fenêtre de révélation) — on ne retire PAS.
     advShopPendingPct = 0;
-    if(advMalus) setStatus(`🎲 Bonus de boutique appliqué (+20%) ! Malus pour ce palier : <b>${advMalus.label}</b> — ${advMalus.desc}`, '');
   }
   advShopVisited++;
   // Sortie de la boutique 2 (étage 10) : on ENTRE dans le palier 3 « Challenge ».
@@ -4148,9 +4262,9 @@ function advLaunchNextRound(){
   if(advRound + 1 === 16 && advThemeFor(16) === 'brouillard') advBrouillard = Object.assign({}, ADV_BROUILLARD_AUTO);
   advRound++;
   advClearMalusIfDone(); // malus de palier consommé si sa fenêtre est passée
-  moveLimit = advMaxTries;
+  moveLimit = advTriesNow();
   advStagePalierMs = advPalierMs; // 😇 snapshot pendule début d'étage (anneau de l'ange)
-  if(advMalus && advMalus.id === 'minus1min' && advRound <= advMalusUntil && advTheme() === 'temps') advPalierMs -= 60000;
+  if(advMalus && advMalus.id === 'minus1min' && advRound <= advMalusUntil && advClockTheme(advTheme())) advPalierMs -= 30000;
   advApplyPalierStart();
   startGame('userGuesses');
   advEnsureBoardVisible(); // 🛡️ le plateau doit être visible pour jouer l'étage
@@ -4290,6 +4404,37 @@ window.toggleDevPanel = toggleDevPanel;
 window.devWinFloor = devWinFloor;
 window.devReserve = devReserve;
 window.devTime = devTime;
+function devFillMalusSel(){
+  const s = document.getElementById('devMalusSel');
+  if(!s || s.options.length > 1) return;
+  ADV_MALUS_POOL.forEach(m => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.label; s.appendChild(o); });
+}
+function devJump(){
+  if(!advActive){ setStatus('🛠️ Lance d\'abord la Tour (mode Aventure), puis utilise le saut.', ''); return; }
+  const f = Math.max(1, Math.min(35, parseInt(document.getElementById('devFloorIn').value, 10) || 1));
+  // Nettoyage des écrans (choix, boutique, intro, pop-ups) et de l'état d'étage.
+  ['advChoice', 'advShop', 'advIntro', 'advMalusPopup'].forEach(id => { const e = document.getElementById(id); if(e) e.classList.add('hidden'); });
+  const ai = document.getElementById('advIntro'); if(ai) ai.classList.remove('as-popup');
+  stopAdvClock();
+  advRound = f - 1; advIntroNext = null; advIntroShownRound = 0; advWhiteShopOn = false; advChallenge = null; advTimeFrozen = false;
+  if(advReserve < 500) advReserve = 500;
+  if(advMaxTries === null && f > 5) advMaxTries = 14;
+  moveLimit = advMaxTries;
+  advClearMalusIfDone();
+  // État de palier cohérent même si on saute en milieu de palier.
+  const pal = Math.min(Math.floor((f - 1) / 5) + 1, 7);
+  const lastClass = 'adv-palier' + pal;
+  document.body.classList.remove('adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7');
+  document.body.classList.add(lastClass);
+  if(f > 5 && (advPalierMs <= 0 || !advPalierBaseMs)){ advPalierBaseMs = ADV_PALIER_MS; advPalierMs = ADV_PALIER_MS; }
+  // Malus choisi : actif sur tout le palier qui commence à l'étage f (le malus tiré par défaut = celui du select).
+  const fid = window.devForcedMalus || null;
+  if(fid) advRollMalus(f, fid);
+  advLaunchNextRound();
+  setStatus(`🛠️ Saut à l'étage ${f} (dev)${fid ? ' — malus : ' + (advMalus ? advMalus.label : fid) : ''}.`, '');
+}
+window.devJump = devJump;
+devFillMalusSel();
 window.devTries = devTries;
 // Init au chargement : si le mode dev est déjà actif (localStorage), montrer le bouton 🛠️
 applyDevVisibility();
@@ -4583,6 +4728,7 @@ function renderAttemptsLeft(){
   el.classList.remove('hidden');
   const left = moveLimit - (advActive ? advEssaisUtilises() : history.length); // 🪞 les miroirs gratuits ne consument pas d'essais
   el.className = 'attempts-left' + (left <= 2 ? ' low' : '');
+  if(advWhiteNow()){ el.innerHTML = Array.from({length: Math.max(0, left)}, () => '<i class="wdot"></i>').join(''); return; } // ⬜ essais restants : simples points, aucun texte
   el.innerHTML = `<b>${left}</b> essai${left>1?'s':''} restant${left>1?'s':''} sur ${moveLimit}`;
 }
 
@@ -4642,7 +4788,7 @@ updateXpBadgeOrdi();
 function replayVsOrdi(){
   // Si on relance une partie depuis un écran de fin (Monde infini / Aventure),
   // on retrouve le thème et les réglages normaux.
-  document.body.classList.remove('infinite-mode', 'infinite-bg2', 'adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7');
+  document.body.classList.remove('infinite-mode', 'infinite-bg2', 'adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7', 'adv-white', 'adv-white-clock');
   startGame('userGuesses');
 }
 
@@ -4720,12 +4866,12 @@ function resetToMenu(){
   advInsuranceCount = 0; advMalus = null; advNoGainFloor = 0;
   advDistinct = true; advShopVisited = 0;
   advChallenge = null; advChallengeStart = 0; advChallengeTries = null; advTimeFrozen = false; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
-  advMalusUntil = 0; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
+  advMalusUntil = 0; advMalusFrom = 0; advWhiteShopOn = false; advIntroNext = null; advIntroShownRound = 0; advIntroPrevHidden = {};
   advNumbersMode = false; advNumbersMap = null;
   document.getElementById('advChoice').classList.add('hidden');
   document.getElementById('advShop').classList.add('hidden');
   renderAdvBanner();
-  document.body.classList.remove('infinite-mode', 'infinite-bg2', 'adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7'); // sécurité : aucun thème collant au menu
+  document.body.classList.remove('infinite-mode', 'infinite-bg2', 'adv-palier1', 'adv-palier2', 'adv-palier3', 'adv-palier4', 'adv-palier5', 'adv-palier6', 'adv-palier7', 'adv-white', 'adv-white-clock'); // sécurité : aucun thème collant au menu
   renderInfiniteBanner();
   serieMindActive = false;
   serieMindRound = 1;
