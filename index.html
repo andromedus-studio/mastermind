@@ -1816,6 +1816,26 @@
   .my-banner-wrap { display: flex; justify-content: center; margin: 4px 0 2px; }
   .my-banner-wrap:empty { display: none; margin: 0; }
   .my-banner-wrap .player-banner-card { max-width: 100%; }
+  /* 👤 Profil joueur : les bannières sont cliquables (ouvrent le profil) */
+  .player-banner-card { cursor: pointer; transition: filter .15s; }
+  .player-banner-card:hover { filter: brightness(1.12); }
+  .profile-card { position: relative; background: #171321; border: 1px solid rgba(255,215,0,.35); border-radius: 16px; padding: 18px 16px 16px; width: min(540px, 94vw); max-height: 88vh; overflow-y: auto; box-shadow: 0 0 40px rgba(255,45,120,.25); }
+  .profile-close { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); color: #f0eef6; font-size: 22px; min-width: 46px; min-height: 46px; border-radius: 12px; cursor: pointer; z-index: 5; }
+  .profile-tabs { display: flex; gap: 8px; margin: 14px 0 10px; }
+  .profile-tab { flex: 1; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.15); color: #cfc9e2; border-radius: 10px; padding: 8px 6px; cursor: pointer; font-size: 13px; }
+  .profile-tab.active { border-color: #ffd700; color: #ffd700; background: rgba(255,215,0,.08); }
+  .xpbar { height: 10px; background: rgba(255,255,255,.12); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd700, #ff2d78); border-radius: 999px; }
+  .profile-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .profile-stat { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 8px 10px; }
+  .profile-stat b { display: block; font-size: 18px; color: #ffd700; }
+  .profile-stat span { font-size: 11.5px; color: #b0a8d0; }
+  .profile-modes { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+  .profile-modes th, .profile-modes td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .profile-modes th { color: #b0a8d0; font-weight: 600; }
+  .profile-theme-row { display: flex; align-items: center; gap: 12px; padding: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; margin-top: 8px; }
+  .profile-on { color: #8cffaa; font-weight: 700; }
+  .profile-off { color: #8f87b0; }
   /* Texte (pseudo + niveau/XP) superposé directement sur la bannière, sous le titre du palier */
   .player-banner-overlay {
     position: absolute; top: 53%; left: 50%; transform: translate(-50%, -50%);
@@ -2128,7 +2148,7 @@
 <div class="bg-overlay"></div>
 
 <button class="sound-toggle info-toggle" id="ranksInfoBtn" onclick="openRanksInfo()" title="Rangs et avantages" aria-label="Rangs et avantages">ℹ️</button>
-<button class="gta6-toggle" id="gta6Btn" onclick="openThemesPanel()" title="Mes thèmes : Noël, GTA VI, Tour Chromatique…" aria-pressed="false">🎨 THÈMES</button>
+<button class="gta6-toggle" id="gta6Btn" onclick="openThemesPanel()" title="Mes thèmes : Noël, GTA VI, Tour Chromatique…" aria-pressed="false" style="display:none;">🎨 THÈMES</button>
 <audio id="bgMusic" loop preload="auto"><source src="audio/music-main.mp3" type="audio/mpeg"></audio>
 <div class="app">
   <div class="logo-secret-hit"><img class="logo" src="images/logo.png" alt="BrainMind">
@@ -3303,6 +3323,7 @@ function startAdventure(){
   if(window.testLog) window.testLog('advStart', { round: 1, reserve: 0 }); // 🧪
 }
 function endAdvRun(){
+  bumpTourRuns(); // 👤 profil : compte les Tours FINIES (toute fin de run)
   advActive = false;
   advRound = 0; advReserve = 0; advPendingXp = 0; advShopPendingPct = 0; advRunPct = 0; advExitBoostTargets = []; advMirage = null; advAngelRing = false; advStagePalierMs = 0; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
   advMaxTries = null; advPalierMs = 0; advPalierBaseMs = 0;
@@ -4318,6 +4339,11 @@ function advShopCashOut(){
   const feeMult = advCashoutMult(); // 🚪 frais de sortie anticipé (boutiques 1-2) ou bonus de profondeur (4+)
   const banked = window.addXp(Math.round(advReserve * mult * feeMult));
   recordGameHistory({type: 'aventure', result: `sortie étage ${advRound}`, attempts: history.length, xp: banked});
+  runTransaction(ref(db, `players/${myPseudo}/stats`), (cur) => { // 👤 profil : meilleur encaissement
+    const s = cur || {};
+    if((s.bestCashout || 0) < banked) s.bestCashout = banked;
+    return s;
+  }).catch(() => {});
   if(window.testLog) window.testLog('advCashOut', { type: 'sortie', etage: advRound, reserve: advReserve, feeMult: feeMult, encaisse: banked }); // 🧪
   advClearSavedRun(); // encaissement : la run est terminée
   // 🏦 Confirmation en POP-UP (plus de message éphémère en haut de page).
@@ -5125,6 +5151,7 @@ function submitUserGuess(){
       // à la FIN du run (sortie, sommet ou défaite) — pas une par étage.
       setStatus(`🗺️ Étage ${advRound} réussi en ${advCoups} coup${advCoups>1?'s':''} !${noGain ? ' ⚠️ Malus : cet étage ne rapporte rien.' : ` +${wonAdv} XP — réserve : <b>${advReserve + wonAdv} XP</b>.`}`, 'win');
       launchConfetti();
+      bumpBestTourFloor(advRound); // 👤 profil : meilleur étage atteint
       // 🌫️ Fin d'étage dans Le Brouillard : TOUT l'historique est révélé avant l'écran de choix/boutique.
       if(advBrouillard){ advBrouillardReveal = true; renderHistory(); }
       document.getElementById('userInputArea').classList.add('hidden');
@@ -6416,7 +6443,7 @@ function playerBannerCardHTML(pseudo, level, extra){
   const bannerMedia = useVideo
     ? `<video class="player-banner-video" autoplay loop muted playsinline preload="auto" data-tier="${tier}" data-prestige="${isP2 ? 2 : 1}"${isP2 ? ` data-p1="${TIER_BANNER_VIDEOS[tier]}"` : ''} aria-label="${tier}"><source src="${videoSrc}" type="video/webm" onerror="bannerVideoFallback(this)"></video>`
     : `<img class="player-banner-img" data-tier="${tier}" src="${TIER_BANNERS[tier]}" alt="${tier}" onerror="bannerImgFallback(this)">`;
-  return `<div class="player-banner-card player-banner-tier-${tier}${t50 ? ' player-banner-tour50' : ''}${extra.isMe ? ' player-banner-me' : ''}">
+  return `<div class="player-banner-card player-banner-tier-${tier}${t50 ? ' player-banner-tour50' : ''}${extra.isMe ? ' player-banner-me' : ''}" data-profile="${safe}">
     <div class="player-banner-frame">
       ${bannerMedia}
       ${extra.rank ? `<span class="player-banner-rank">${extra.rank}</span>` : ''}
@@ -7117,6 +7144,25 @@ function bumpPlayerStats(entry){
   }).catch(() => {});
 }
 
+// 👤 Profil joueur : deux compteurs écrits au fil de l'eau (meilleur étage de la
+// Tour + nombre de runs lancées) — tout le reste du profil lit les stats existantes.
+function bumpBestTourFloor(floor){
+  if(!myPseudo || !floor) return;
+  runTransaction(ref(db, `players/${myPseudo}/stats`), (cur) => {
+    const st = cur || {};
+    if((st.bestTourFloor || 0) < floor) st.bestTourFloor = floor;
+    return st;
+  }).catch(() => {});
+}
+function bumpTourRuns(){
+  if(!myPseudo) return;
+  runTransaction(ref(db, `players/${myPseudo}/stats`), (cur) => {
+    const st = cur || {};
+    st.tourRuns = (st.tourRuns || 0) + 1;
+    return st;
+  }).catch(() => {});
+}
+
 // --- Anti-triche (partie 2/2) : détecte les sorties d'onglet pendant une partie ---
 // Si le joueur masque l'onglet/la page en pleine partie (probablement pour aller
 // demander la réponse à ChatGPT/Gemini), on le compte dans son profil :
@@ -7571,9 +7617,139 @@ function themeRow(id, icon, title, desc, on, locked){
   return `<div class="theme-row${locked ? ' locked' : ''}">
     <div class="theme-ico">${icon}</div>
     <div class="theme-txt"><div class="theme-title">${title}</div><div class="theme-desc">${locked ? '🔒 ' : ''}${desc}</div></div>
-    <button class="theme-switch${on ? ' on' : ''}" id="${id}" ${locked ? 'disabled' : ''} onclick="window.themeToggle('${id}')" aria-pressed="${on ? 'true' : 'false'}"><span></span></button>
+    <button class="theme-switch${on ? ' on' : ''}" id="${id}" ${locked ? 'disabled' : ''} aria-pressed="${on ? 'true' : 'false'}"><span></span></button>
   </div>`;
 }
+// ── 👤 Profil joueur ──────────────────────────────────────────────
+// Clic sur n'importe quelle bannière joueur = son profil.
+// Le mien : complet. Celui d'un autre : lecture seule (stats + thèmes).
+const PROFILE_MODES = [
+  ['vsordi', 'Joueur vs Ordi'], ['daily', 'Défi du jour'], ['puzzle', 'Puzzle du jour'],
+  ['flash', 'Puzzle Éclair'], ['duel', 'Duels'], ['seriemind', 'Série-Mind'],
+  ['infinite', 'Monde infini'], ['aventure', 'La Tour'],
+];
+let profilePseudo = null, profileTabCur = 'stats', profileCache = null;
+function closeProfile(){
+  try{
+    const el = document.getElementById('profileScreen');
+    if(el) el.classList.add('hidden');
+  }catch(e){}
+  profilePseudo = null; profileCache = null;
+}
+window.closeProfile = closeProfile;   // ✅ exposé globalement (le script principal est dans un scope fermé)
+window.profileTab = profileTab;       // ✅ les onglets du profil (onclick inline) passent par window
+window.openProfile = openProfile;     // ✅ au cas où un appel inline existe ailleurs
+window.renderProfileBody = renderProfileBody;
+// Fermeture renforcée : clic sur le fond sombre + touche Échap.
+(function(){
+  const bind = () => {
+    const ps = document.getElementById('profileScreen');
+    if(!ps || ps.dataset.closeBound) return;
+    ps.dataset.closeBound = '1';
+    ps.addEventListener('click', (e) => { if(e.target === ps) window.closeProfile(); });
+    const x = ps.querySelector('.profile-close');
+    if(x) x.addEventListener('click', (e) => { e.stopPropagation(); window.closeProfile(); });
+    const f = ps.querySelector('.profile-fermer');
+    if(f) f.addEventListener('click', (e) => { e.stopPropagation(); window.closeProfile(); });
+  };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+  document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && profilePseudo) window.closeProfile(); });
+})();
+function profileTab(t){
+  profileTabCur = t;
+  ['Stats', 'Themes'].forEach(x => { const b = document.getElementById('ptab' + x); if(b) b.classList.toggle('active', x.toLowerCase() === t); });
+  renderProfileBody();
+}
+async function openProfile(pseudo){
+  if(!pseudo) return;
+  profilePseudo = pseudo;
+  document.getElementById('profileScreen').classList.remove('hidden');
+  document.getElementById('profileHeader').innerHTML = `<div style="text-align:center;color:#b0a8d0;padding:24px 0;">Chargement du profil…</div>`;
+  document.getElementById('profileBody').innerHTML = '';
+  let st = {};
+  try{ st = (await get(ref(db, `players/${pseudo}/stats`))).val() || {}; }catch(e){}
+  profileCache = st;
+  renderProfileHeader(pseudo);
+  profileTab(profileTabCur);
+}
+function renderProfileHeader(pseudo){
+  const lv = plvl(pseudo);
+  const pr = prestigeCount(pseudo);
+  const pct = Math.min(100, Math.round(lv.xpIntoLevel / Math.max(1, lv.xpForNext) * 100));
+  document.getElementById('profileHeader').innerHTML = `
+    <div style="max-width:430px;margin:0 auto;">
+      ${playerBannerCardHTML(pseudo, lv.level, { isMe: pseudo === myPseudo })}
+      <div style="text-align:center;margin-top:8px;">
+        <div style="color:#b0a8d0;font-size:12.5px;">Niveau <b style="color:#ffd700;">${lv.level}</b> · rang ${pseudoTier(lv.level)}${pr ? ` · Prestige ${pr}` : ''}</div>
+        <div class="xpbar"><i style="width:${pct}%"></i></div>
+        <div style="font-size:11px;color:#8f87b0;margin-top:3px;">${lv.xpIntoLevel} / ${lv.xpForNext} XP vers le niveau ${Math.min(50, lv.level + 1)}</div>
+      </div>
+    </div>`;
+}
+function renderProfileBody(){
+  const el = document.getElementById('profileBody');
+  const pseudo = profilePseudo, st = profileCache || {};
+  if(profileTabCur === 'themes'){ el.innerHTML = profileThemesHTML(pseudo); return; }
+  const g = st.games || 0, w = st.wins || 0, l = st.losses || 0, a = st.abandons || 0;
+  const wr = g ? Math.round(w / g * 100) : 0;
+  const rows = PROFILE_MODES.filter(([k]) => st.byMode && st.byMode[k]).map(([k, label]) => {
+    const m = st.byMode[k];
+    const wrm = m.games ? Math.round((m.wins || 0) / m.games * 100) : 0;
+    return `<tr><td>${label}</td><td>${m.games || 0}</td><td style="color:#8cffaa;">${m.wins || 0}</td><td style="color:#ff8a80;">${(m.losses || 0) + (m.abandons || 0)}</td><td>${wrm}%</td></tr>`;
+  }).join('');
+  el.innerHTML = `
+    <div class="profile-grid">
+      <div class="profile-stat"><b>${g}</b><span>parties jouées</span></div>
+      <div class="profile-stat"><b>${wr}%</b><span>taux de victoire (${w}V · ${l}D · ${a}A)</span></div>
+      <div class="profile-stat"><b>${playerXpCache[pseudo] || 0}</b><span>XP totale (celle de la bannière)</span></div>
+    </div>
+    <div style="margin-top:14px;font-size:12px;letter-spacing:.15em;color:#b0a8d0;font-weight:700;">🗺️ LA TOUR</div>
+    <div class="profile-grid">
+      <div class="profile-stat"><b>${st.bestTourFloor ? 'étage ' + st.bestTourFloor : '—'}</b><span>meilleur étage atteint</span></div>
+      <div class="profile-stat"><b>${st.tourRuns || 0}</b><span>Tours finies${tour50On(pseudo) ? ' · 🏆 Tour 50 terminée' : ''}</span></div>
+      <div class="profile-stat"><b>${st.bestCashout || 0}</b><span>meilleur encaissement (XP)</span></div>
+    </div>
+    ${rows ? `<div style="margin-top:14px;font-size:12px;letter-spacing:.15em;color:#b0a8d0;font-weight:700;">🎮 PAR MODE</div>
+    <table class="profile-modes"><tr><th>Mode</th><th>Jouées</th><th>V</th><th>D/A</th><th>%</th></tr>${rows}</table>` : ''}
+    ${!g ? '<div style="text-align:center;color:#8f87b0;padding:16px 0;">Aucune partie enregistrée pour le moment.</div>' : ''}`;
+}
+function profileThemesHTML(pseudo){
+  const isMe = pseudo === myPseudo;
+  if(isMe){
+    // 🎨 Mes thèmes : les VRAIS interrupteurs, directement dans le profil.
+    const unlocked = tour50On(myPseudo);
+    const noelAv = noelAvailable();
+    return `<div style="font-size:12.5px;color:#b0a8d0;margin-bottom:4px;">Tes thèmes — change-les directement ici :</div>` +
+      themeRow('thNoel', '🎄', 'Thème de Noël', noelAv ? 'Fond de Noël, neige qui tombe, cadres lumineux et bannière avec sapin, renne et guirlandes.' : 'Actuellement indisponible.', noelAv && noelThemeOn(), !noelAv) +
+      themeRow('thGta6', '🌴', 'Thème GTA VI', themeLocked('gta6') ? 'Actuellement indisponible.' : 'Fond d\'écran et bannière GTA VI, visibles de tous.', !!myGta6 && !themeLocked('gta6'), themeLocked('gta6')) +
+      themeRow('thTourTheme', '🌌', 'Thème Tour Chromatique', themeLocked('tour') ? 'Actuellement indisponible.' : unlocked ? 'Fond animé avec les 8 billes, cadres 8 couleurs et bannière Tour à la place de ta bannière de rang.' : 'Termine la Tour (étage 50) pour le débloquer.', unlocked && !themeLocked('tour') && myTourPrefs.theme === true, !unlocked || themeLocked('tour'));
+  }
+  const rows = [
+    ['🎄', 'Thème de Noël', 'Fond enneigé et bannière de décembre', noelOn(pseudo)],
+    ['🌆', 'Thème GTA VI', 'Ambiance Vice City néon', gta6On(pseudo)],
+    ['🌈', 'Tour Chromatique', 'Fond animé Tour 50', tourThemeOn(pseudo)],
+    ['🖼️', 'Bannière Tour', 'Bannière Tour sur sa bannière', tourBannerOn(pseudo)],
+  ].map(([ic, name, d, on]) => `
+    <div class="profile-theme-row">
+      <span style="font-size:22px;">${ic}</span>
+      <div style="flex:1;"><div style="font-weight:700;font-size:13.5px;">${name}</div><div style="font-size:11.5px;color:#8f87b0;">${d}</div></div>
+      <span class="${on ? 'profile-on' : 'profile-off'}">${on ? 'Activé' : 'Désactivé'}</span>
+    </div>`).join('');
+  return `<div style="font-size:12.5px;color:#b0a8d0;margin-bottom:4px;">Thèmes de ${escapeHtml(pseudo)} (lecture seule).</div>${rows}`;
+}
+// Une seule écoute : un clic sur n'importe quelle bannière joueur ouvre son profil.
+// ⚠️ Tout passe par du JS direct (addEventListener) : les onclick inline sont contournés.
+document.addEventListener('click', (e) => {
+  if(!e.target || !e.target.closest) return;
+  const card = e.target.closest('.player-banner-card');
+  if(card && card.dataset.profile){ openProfile(card.dataset.profile); return; }
+  // 🎨 interrupteurs de thème (profil ET fenêtre complète) : JS direct uniquement
+  const sw = e.target.closest('.theme-switch');
+  if(sw && sw.id && !sw.disabled){ e.stopPropagation(); window.themeToggle(sw.id); return; }
+});
+
+// ── 🎨 Thèmes ─────────────────────────────────────────────────────
 function renderThemesPanel(){
   const body = document.getElementById('themesBody'); if(!body) return;
   const unlocked = tour50On(myPseudo);
@@ -7640,6 +7816,9 @@ async function themeToggle(id){
   }
 }
 window.openThemesPanel = openThemesPanel; window.closeThemesPanel = closeThemesPanel; window.themeToggle = themeToggle;
+// 👤 profil : quand on touche un thème depuis le profil, on rafraîchit ses interrupteurs.
+const _bmOrigThemeToggle = window.themeToggle;
+window.themeToggle = async function(id){ await _bmOrigThemeToggle(id); if(profilePseudo && profilePseudo === myPseudo) renderProfileBody(); };
 window.addEventListener('load', refreshGta6Button);
 
 function updateMyLevelBadge(){
@@ -9522,6 +9701,20 @@ setInterval(updateDailyTileGoldenState, 30000);
 
 <!-- Modale du mode Prestige (icône ⭐ à côté de la bannière au niveau 50) -->
 <!-- Panneau « Mes thèmes » -->
+<!-- 👤 Profil joueur (bannière cliquable : le mien complet, celui des autres en lecture seule) -->
+<div id="profileScreen" class="hidden duel-overlay">
+  <div class="profile-card">
+    <button class="profile-close" type="button" onclick="closeProfile()">✕</button>
+    <div id="profileHeader"></div>
+    <div class="profile-tabs">
+      <button class="profile-tab active" id="ptabStats" onclick="profileTab('stats')">📊 Stats</button>
+      <button class="profile-tab" id="ptabThemes" onclick="profileTab('themes')">🎨 Thèmes</button>
+    </div>
+    <div id="profileBody"></div>
+    <button class="btn profile-fermer" type="button" style="margin-top:14px;min-height:58px;font-size:16px;width:100%;" onclick="closeProfile()">↩ Fermer</button>
+  </div>
+</div>
+
 <div id="themesScreen" class="hidden duel-overlay" onclick="if(event.target === this) window.closeThemesPanel()">
   <div class="card duel-card">
     <div class="duel-title">🎨 Mes thèmes</div>
