@@ -1242,7 +1242,6 @@
     background: linear-gradient(180deg, var(--panel-bg-light) 0%, var(--panel-bg) 100%);
     animation: popIn 0.25s ease;
   }
-  @keyframes popIn { from { transform: scale(0.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .duel-card::before {
     content: '';
     position: absolute;
@@ -2374,7 +2373,7 @@
         </div>
       </div>
 
-      <!-- 🚧 Pop-up « étages en construction » (après l'étage 30) -->
+      <!-- 🚧 Pop-up « étages en construction » (après l'étage 35) -->
       <div class="infinite-choice hidden" id="advBuildPopup" style="z-index:10000;">
         <div class="infinite-choice-panel">
           <div class="infinite-choice-label">TOUR</div>
@@ -3323,7 +3322,7 @@ function startAdventure(){
   if(window.testLog) window.testLog('advStart', { round: 1, reserve: 0 }); // 🧪
 }
 function endAdvRun(){
-  bumpTourRuns(); // 👤 profil : compte les Tours FINIES (toute fin de run)
+  if(window.bumpTourRuns) window.bumpTourRuns(); // 👤 profil : compte les runs terminées (toute fin de run)
   advActive = false;
   advRound = 0; advReserve = 0; advPendingXp = 0; advShopPendingPct = 0; advRunPct = 0; advExitBoostTargets = []; advMirage = null; advAngelRing = false; advStagePalierMs = 0; advShadow = null; advShadowLinePos = []; advFloorPct = 0; advBrouillard = null; advBrouillardReveal = false; advChaos = null;
   advMaxTries = null; advPalierMs = 0; advPalierBaseMs = 0;
@@ -3363,6 +3362,19 @@ async function resumeAdventure(){
   if(!window.advLoadSaveFirebase){ setStatus('Sauvegarde indisponible pour le moment.', ''); return; }
   const s = await window.advLoadSaveFirebase();
   if(!s || !Number(s.round)){ setStatus('Aucune tour sauvegardée à reprendre.', ''); return; }
+  if(s.inFloor){
+    // 🔒 L'onglet a été fermé en plein étage : la run est comptée comme une défaite (consolation de la réserve).
+    const goPct = ADV_GO_BASE_PCT + 5 * (Number(s.insurance) || 0);
+    const consolation = Math.floor((Number(s.reserve) || 0) * goPct / 100);
+    const awarded = window.addXp(consolation);
+    recordGameHistory({type: 'aventure', result: `perdu étage ${Number(s.round)}`, detail: 'run interrompue en plein étage', attempts: 0, xp: awarded});
+    if(window.testLog) window.testLog('advDefeat', { etage: Number(s.round), raison: 'run interrompue', goPct: goPct, consolation: consolation, xpEncaisse: awarded });
+    advClearSavedRun();
+    if(window.bumpTourRuns) window.bumpTourRuns();
+    advHideResumePopup();
+    setStatus(`💀 Tu as quitté la Tour en plein étage : run perdue. Tu récupères ${goPct}% de ta réserve : ${awarded} XP.`, '');
+    return;
+  }
   trainingMode = false; analysisMode = false;
   // Réinitialisation complète (comme startAdventure) puis restauration de la sauvegarde.
   advActive = true; advPendingXp = 0; advChallenge = null; advChallengeStart = 0; advChallengeTries = null;
@@ -4165,6 +4177,7 @@ function advShopContinue(){
     advShopPendingPct = 0;
   }
   advShopVisited++;
+  if(window.advMarkInFloor) window.advMarkInFloor(); // 🔒 étage en cours : fermer l'onglet = défaite
   // Sortie de la boutique 2 (étage 10) : on ENTRE dans le palier 3 « Challenge ».
   // L'intro du palier s'affiche d'abord, puis l'étage 11 démarre directement
   // (manche classique d'échauffement — les défis commencent à l'étage 12).
@@ -4339,11 +4352,7 @@ function advShopCashOut(){
   const feeMult = advCashoutMult(); // 🚪 frais de sortie anticipé (boutiques 1-2) ou bonus de profondeur (4+)
   const banked = window.addXp(Math.round(advReserve * mult * feeMult));
   recordGameHistory({type: 'aventure', result: `sortie étage ${advRound}`, attempts: history.length, xp: banked});
-  runTransaction(ref(db, `players/${myPseudo}/stats`), (cur) => { // 👤 profil : meilleur encaissement
-    const s = cur || {};
-    if((s.bestCashout || 0) < banked) s.bestCashout = banked;
-    return s;
-  }).catch(() => {});
+  if(window.bumpBestCashout) window.bumpBestCashout(banked); // 👤 profil : meilleur encaissement
   if(window.testLog) window.testLog('advCashOut', { type: 'sortie', etage: advRound, reserve: advReserve, feeMult: feeMult, encaisse: banked }); // 🧪
   advClearSavedRun(); // encaissement : la run est terminée
   // 🏦 Confirmation en POP-UP (plus de message éphémère en haut de page).
@@ -5151,7 +5160,7 @@ function submitUserGuess(){
       // à la FIN du run (sortie, sommet ou défaite) — pas une par étage.
       setStatus(`🗺️ Étage ${advRound} réussi en ${advCoups} coup${advCoups>1?'s':''} !${noGain ? ' ⚠️ Malus : cet étage ne rapporte rien.' : ` +${wonAdv} XP — réserve : <b>${advReserve + wonAdv} XP</b>.`}`, 'win');
       launchConfetti();
-      bumpBestTourFloor(advRound); // 👤 profil : meilleur étage atteint
+      if(window.bumpBestTourFloor) window.bumpBestTourFloor(advRound); // 👤 profil : meilleur étage atteint
       // 🌫️ Fin d'étage dans Le Brouillard : TOUT l'historique est révélé avant l'écran de choix/boutique.
       if(advBrouillard){ advBrouillardReveal = true; renderHistory(); }
       document.getElementById('userInputArea').classList.add('hidden');
@@ -7124,8 +7133,11 @@ function recordGameHistory(entry){
 function bumpPlayerStats(entry){
   if(!myPseudo || entry.type === 'quest') return;
   const mode = entry.type === 'ordi' ? (entry.sub || 'ordi') : entry.type;
-  const won = entry.result === 'gagné';
+  // 🗺️ Une sortie (encaissement) de la Tour est une réussite, pas une défaite.
+  const won = entry.result === 'gagné' || (entry.type === 'aventure' && String(entry.result || '').startsWith('sortie'));
   const abandoned = entry.result === 'abandon';
+  const dayKey = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+  const yesterdayKey = (() => { const d = new Date(Date.now() - 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
   runTransaction(ref(db, `players/${myPseudo}/stats`), (cur) => {
     const st = cur || { since: Date.now(), games: 0, wins: 0, losses: 0, abandons: 0, xpGained: 0, byMode: {} };
     const bump = (o) => {
@@ -7140,6 +7152,20 @@ function bumpPlayerStats(entry){
     st.byMode = st.byMode || {};
     st.byMode[mode] = st.byMode[mode] || { games: 0, wins: 0, losses: 0, abandons: 0 };
     bump(st.byMode[mode]);
+    // 👤 Profil : meilleure victoire (moins d'essais) et séries de victoires.
+    if(won && entry.type !== 'aventure' && Number(entry.attempts) > 0){
+      if(!st.bestWinAttempts || entry.attempts < st.bestWinAttempts) st.bestWinAttempts = entry.attempts;
+    }
+    if(won){
+      st.winStreak = (st.winStreak || 0) + 1;
+      if(st.winStreak > (st.bestWinStreak || 0)) st.bestWinStreak = st.winStreak;
+    } else st.winStreak = 0;
+    // 👤 Profil : série de jours consécutifs sur le défi du jour.
+    if(entry.type === 'daily' && won && st.lastDailyDay !== dayKey){
+      st.dailyStreak = (st.lastDailyDay === yesterdayKey) ? (st.dailyStreak || 0) + 1 : 1;
+      st.lastDailyDay = dayKey;
+      if(st.dailyStreak > (st.bestDailyStreak || 0)) st.bestDailyStreak = st.dailyStreak;
+    }
     return st;
   }).catch(() => {});
 }
@@ -7162,6 +7188,24 @@ function bumpTourRuns(){
     return st;
   }).catch(() => {});
 }
+function bumpBestCashout(x){
+  if(!myPseudo || !x) return;
+  runTransaction(ref(db, `players/${myPseudo}/stats`), (cur) => {
+    const st = cur || {};
+    if((st.bestCashout || 0) < x) st.bestCashout = x;
+    return st;
+  }).catch(() => {});
+}
+// ✅ Le script de la Tour est un script classique : ces fonctions (définies dans le module) doivent passer par window.
+window.bumpBestTourFloor = bumpBestTourFloor;
+window.bumpTourRuns = bumpTourRuns;
+window.bumpBestCashout = bumpBestCashout;
+// 🔒 Reprise : on pose un drapeau « étage en cours » dès qu'on quitte la boutique. Si le joueur ferme l'onglet
+// pendant l'étage, la reprise comptera une défaite (impossible de rejouer l'étage gratuitement).
+window.advMarkInFloor = function(){
+  if(!myPseudo) return;
+  try{ update(ref(db, `players/${myPseudo}/adventureSave`), { inFloor: true }); }catch(e){}
+};
 
 // --- Anti-triche (partie 2/2) : détecte les sorties d'onglet pendant une partie ---
 // Si le joueur masque l'onglet/la page en pleine partie (probablement pour aller
@@ -7628,7 +7672,7 @@ const PROFILE_MODES = [
   ['flash', 'Puzzle Éclair'], ['duel', 'Duels'], ['seriemind', 'Série-Mind'],
   ['infinite', 'Monde infini'], ['aventure', 'La Tour'],
 ];
-let profilePseudo = null, profileTabCur = 'stats', profileCache = null;
+let profilePseudo = null, profileTabCur = 'stats', profileCache = null, profileHistory = [];
 function closeProfile(){
   try{
     const el = document.getElementById('profileScreen');
@@ -7640,6 +7684,7 @@ window.closeProfile = closeProfile;   // ✅ exposé globalement (le script prin
 window.profileTab = profileTab;       // ✅ les onglets du profil (onclick inline) passent par window
 window.openProfile = openProfile;     // ✅ au cas où un appel inline existe ailleurs
 window.renderProfileBody = renderProfileBody;
+window.renderProfileHeader = renderProfileHeader;
 // Fermeture renforcée : clic sur le fond sombre + touche Échap.
 (function(){
   const bind = () => {
@@ -7658,7 +7703,7 @@ window.renderProfileBody = renderProfileBody;
 })();
 function profileTab(t){
   profileTabCur = t;
-  ['Stats', 'Themes'].forEach(x => { const b = document.getElementById('ptab' + x); if(b) b.classList.toggle('active', x.toLowerCase() === t); });
+  ['Stats', 'Succes', 'Themes'].forEach(x => { const b = document.getElementById('ptab' + x); if(b) b.classList.toggle('active', x.toLowerCase() === t); });
   renderProfileBody();
 }
 async function openProfile(pseudo){
@@ -7670,6 +7715,8 @@ async function openProfile(pseudo){
   let st = {};
   try{ st = (await get(ref(db, `players/${pseudo}/stats`))).val() || {}; }catch(e){}
   profileCache = st;
+  profileHistory = [];
+  try{ const h = (await get(ref(db, `players/${pseudo}/history`))).val() || {}; profileHistory = Object.values(h).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 5); }catch(e){}
   renderProfileHeader(pseudo);
   profileTab(profileTabCur);
 }
@@ -7684,13 +7731,144 @@ function renderProfileHeader(pseudo){
         <div style="color:#b0a8d0;font-size:12.5px;">Niveau <b style="color:#ffd700;">${lv.level}</b> · rang ${pseudoTier(lv.level)}${pr ? ` · Prestige ${pr}` : ''}</div>
         <div class="xpbar"><i style="width:${pct}%"></i></div>
         <div style="font-size:11px;color:#8f87b0;margin-top:3px;">${lv.xpIntoLevel} / ${lv.xpForNext} XP vers le niveau ${Math.min(50, lv.level + 1)}</div>
+        ${profileActionsHTML(pseudo)}
       </div>
     </div>`;
+}
+
+// 👤 Profil : boutons Défier / Ami (autres joueurs), rang au classement, paliers de la Tour, succès.
+const TOUR_PALIERS = ['Les Limites', 'Le Temps', 'Challenge', 'Le Brouillard', 'Le Mirage', "L'Ombre", 'Le Chaos', 'Le Péage', 'Palier 9', 'Palier 10'];
+function profileActionsHTML(pseudo){
+  if(!pseudo || pseudo === myPseudo || !myPseudo) return '';
+  const presence = lastPresenceData && lastPresenceData[pseudo];
+  const safe = escapeHtml(pseudo).replace(/'/g, "\\'");
+  const duel = (presence && presence.status !== 'in_duel') ? `<button class="challenge-btn" onclick="closeProfile();challengePlayer('${safe}')">⚔️ Défier</button>` : '';
+  const friend = myFriends[pseudo]
+    ? `<button class="challenge-btn" onclick="removeFriend('${safe}');renderProfileHeader(profilePseudo)">❌ Retirer</button>`
+    : `<button class="challenge-btn" onclick="addFriend('${safe}');renderProfileHeader(profilePseudo)">➕ Ami</button>`;
+  return `<div style="display:flex;gap:8px;justify-content:center;margin-top:10px;">${duel}${friend}</div>`;
+}
+function profileRankText(pseudo){
+  const list = Object.entries(playerXpCache).sort((a, b) => b[1] - a[1]);
+  const i = list.findIndex(([p]) => p === pseudo);
+  return i < 0 ? '—' : `#${i + 1} sur ${list.length}`;
+}
+function profileFmtDate(ts){
+  if(!ts) return '—';
+  return new Date(ts).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function profileAchievements(pseudo, st){
+  const g = st.games || 0, w = st.wins || 0, ab = st.abandons || 0, lvl = plvl(pseudo).level, best = st.bestTourFloor || 0;
+  const bm = st.byMode || {};
+  const mw = (k) => (bm[k] && bm[k].wins) || 0, mg = (k) => (bm[k] && bm[k].games) || 0;
+  const pr = prestigeCount(pseudo), xg = st.xpGained || 0;
+  const rate = g ? w / g : 0;
+  const bw = st.bestWinAttempts || 99, ws = st.bestWinStreak || 0, ds = st.bestDailyStreak || 0, inf = st.infiniteBest || 0, cash = st.bestCashout || 0, runs = st.tourRuns || 0;
+  // [catégorie, icône, nom, description, débloqué]
+  return [
+    ['🎮 PARTIES', '🏁', 'Première victoire', 'Gagne une partie', w >= 1],
+    ['🎮 PARTIES', '🎮', 'Échauffement', 'Joue 10 parties', g >= 10],
+    ['🎮 PARTIES', '🎲', 'Habitué', 'Joue 50 parties', g >= 50],
+    ['🎮 PARTIES', '🎯', 'Centenaire', 'Joue 100 parties', g >= 100],
+    ['🎮 PARTIES', '📚', 'Accro', 'Joue 250 parties', g >= 250],
+    ['🎮 PARTIES', '🏛️', 'Légende du jeu', 'Joue 500 parties', g >= 500],
+    ['🎮 PARTIES', '🌌', 'Sans limites', 'Joue 1 000 parties', g >= 1000],
+    ['🏅 VICTOIRES', '🏅', 'Vainqueur', 'Gagne 10 parties', w >= 10],
+    ['🏅 VICTOIRES', '🥈', 'Gagnant régulier', 'Gagne 50 parties', w >= 50],
+    ['🏅 VICTOIRES', '🥇', 'Champion', 'Gagne 100 parties', w >= 100],
+    ['🏅 VICTOIRES', '🏆', 'Maître du code', 'Gagne 250 parties', w >= 250],
+    ['🏅 VICTOIRES', '👑', 'Invincible', 'Gagne 500 parties', w >= 500],
+    ['🏅 VICTOIRES', '📈', 'Redoutable', 'Taux de victoire ≥ 60 % (30 parties min.)', g >= 30 && rate >= 0.6],
+    ['🏅 VICTOIRES', '💎', 'Implacable', 'Taux de victoire ≥ 80 % (50 parties min.)', g >= 50 && rate >= 0.8],
+    ['🏅 VICTOIRES', '🤝', 'Fair-play', 'Aucun abandon sur 50 parties', g >= 50 && ab === 0],
+    ['⚡ PERFORMANCE', '🧠', 'Bien joué', 'Gagne en 4 essais ou moins', bw <= 4],
+    ['⚡ PERFORMANCE', '⚡', 'Éclair', 'Gagne en 3 essais ou moins', bw <= 3],
+    ['⚡ PERFORMANCE', '🔮', 'Télépathe', 'Gagne en 2 essais ou moins', bw <= 2],
+    ['⚡ PERFORMANCE', '🎰', 'Coup de génie', 'Gagne du premier coup', bw <= 1],
+    ['⚡ PERFORMANCE', '🔥', 'En série', '3 victoires d\'affilée', ws >= 3],
+    ['⚡ PERFORMANCE', '🔥', 'Sur une lancée', '5 victoires d\'affilée', ws >= 5],
+    ['⚡ PERFORMANCE', '🌋', 'Imparable', '10 victoires d\'affilée', ws >= 10],
+    ['⚡ PERFORMANCE', '☄️', 'Série infernale', '20 victoires d\'affilée', ws >= 20],
+    ['🗓️ RÉGULARITÉ', '📅', 'Défi accepté', 'Gagne un défi du jour', mw('daily') >= 1],
+    ['🗓️ RÉGULARITÉ', '📆', 'Fidèle', '3 jours de suite sur le défi du jour', ds >= 3],
+    ['🗓️ RÉGULARITÉ', '🗓️', 'Assidu', '7 jours de suite sur le défi du jour', ds >= 7],
+    ['🗓️ RÉGULARITÉ', '🌙', 'Rituel', '14 jours de suite sur le défi du jour', ds >= 14],
+    ['🗓️ RÉGULARITÉ', '🌞', 'Un mois sans faute', '30 jours de suite sur le défi du jour', ds >= 30],
+    ['🗓️ RÉGULARITÉ', '🧩', 'Puzzle résolu', 'Gagne un puzzle du jour', mw('puzzle') >= 1],
+    ['🗓️ RÉGULARITÉ', '💥', 'Puzzle Éclair', 'Réussis un Puzzle Éclair', mw('flash') >= 1],
+    ['⚔️ MODES', '🤖', 'Contre la machine', 'Gagne contre l\'ordi', mw('vsordi') >= 1],
+    ['⚔️ MODES', '🦾', 'Dompteur d\'ordi', 'Gagne 25 fois contre l\'ordi', mw('vsordi') >= 25],
+    ['⚔️ MODES', '⚔️', 'Duelliste', 'Gagne un duel en ligne', mw('duel') >= 1],
+    ['⚔️ MODES', '🗡️', 'Gladiateur', 'Gagne 10 duels en ligne', mw('duel') >= 10],
+    ['⚔️ MODES', '🛡️', 'Seigneur de l\'arène', 'Gagne 50 duels en ligne', mw('duel') >= 50],
+    ['⚔️ MODES', '🔗', 'Série-Mind', 'Gagne une partie de Série-Mind', mw('seriemind') >= 1],
+    ['⚔️ MODES', '🧗', 'Maître de la série', 'Gagne 20 parties de Série-Mind', mw('seriemind') >= 20],
+    ['⚔️ MODES', '♾️', 'Monde infini', 'Joue au Monde infini', mg('infinite') >= 1],
+    ['⚔️ MODES', '♾️', 'Infatigable', 'Série de 10 au Monde infini', inf >= 10],
+    ['⚔️ MODES', '🌀', 'Sans fin', 'Série de 25 au Monde infini', inf >= 25],
+    ['⚔️ MODES', '🧭', 'Touche-à-tout', 'Joue à 5 modes différents', PROFILE_MODES.filter(([k]) => mg(k) > 0).length >= 5],
+    ['⚔️ MODES', '🎪', 'Tout essayé', 'Joue à tous les modes', PROFILE_MODES.every(([k]) => mg(k) > 0)],
+    ['🗼 LA TOUR', '🚪', 'Premiers pas', 'Lance une run dans la Tour', mg('aventure') >= 1 || best >= 1],
+    ['🗼 LA TOUR', '🗼', 'Premier palier', 'Atteins l\'étage 5', best >= 5],
+    ['🗼 LA TOUR', '⏱️', 'Contre la montre', 'Atteins l\'étage 10', best >= 10],
+    ['🗼 LA TOUR', '🌫️', 'Dans le brouillard', 'Atteins l\'étage 15', best >= 15],
+    ['🗼 LA TOUR', '🪞', 'Mirage', 'Atteins l\'étage 20', best >= 20],
+    ['🗼 LA TOUR', '🌑', 'Dans l\'ombre', 'Atteins l\'étage 25', best >= 25],
+    ['🗼 LA TOUR', '🌪️', 'Chaos maîtrisé', 'Atteins l\'étage 30', best >= 30],
+    ['🗼 LA TOUR', '🏔️', 'Au sommet du chaos', 'Atteins l\'étage 35', best >= 35],
+    ['🗼 LA TOUR', '🧗', 'Grimpeur', 'Termine 5 runs de la Tour', runs >= 5],
+    ['🗼 LA TOUR', '🏗️', 'Bâtisseur', 'Termine 25 runs de la Tour', runs >= 25],
+    ['🗼 LA TOUR', '💵', 'Encaisseur', 'Encaisse 500 XP d\'un coup', cash >= 500],
+    ['🗼 LA TOUR', '💰', 'Gros encaissement', 'Encaisse 2 000 XP d\'un coup', cash >= 2000],
+    ['🗼 LA TOUR', '🏦', 'Coffre-fort', 'Encaisse 5 000 XP d\'un coup', cash >= 5000],
+    ['🗼 LA TOUR', '🏆', 'Tour 50', 'Termine la Tour', tour50On(pseudo)],
+    ['🗼 LA TOUR', '🌌', 'Maître de la Tour', 'Termine la Tour 3 fois', tour50Count(pseudo) >= 3],
+    ['🌈 PROGRESSION', '🥉', 'Bronze', 'Atteins le niveau 5', lvl >= 5],
+    ['🌈 PROGRESSION', '🥈', 'Argent', 'Atteins le niveau 10', lvl >= 10],
+    ['🌈 PROGRESSION', '🥇', 'Or', 'Atteins le niveau 15', lvl >= 15],
+    ['🌈 PROGRESSION', '💚', 'Émeraude', 'Atteins le niveau 20', lvl >= 20],
+    ['🌈 PROGRESSION', '💙', 'Saphir', 'Atteins le niveau 25', lvl >= 25],
+    ['🌈 PROGRESSION', '❤️', 'Rubis', 'Atteins le niveau 30', lvl >= 30],
+    ['🌈 PROGRESSION', '💗', 'Rubellite', 'Atteins le niveau 35', lvl >= 35],
+    ['🌈 PROGRESSION', '💜', 'Améthyste', 'Atteins le niveau 40', lvl >= 40],
+    ['🌈 PROGRESSION', '🌈', 'Arc-en-ciel', 'Atteins le niveau 45', lvl >= 45],
+    ['🌈 PROGRESSION', '👑', 'Niveau 50', 'Atteins le niveau 50', lvl >= 50],
+    ['🌈 PROGRESSION', '⭐', 'Prestige', 'Passe en prestige', pr >= 1],
+    ['🌈 PROGRESSION', '🌟', 'Double étoile', 'Prestige 2', pr >= 2],
+    ['🌈 PROGRESSION', '🌠', 'Triple étoile', 'Prestige 3', pr >= 3],
+    ['🌈 PROGRESSION', '✨', 'Constellation', 'Prestige 5', pr >= 5],
+    ['🌈 PROGRESSION', '💫', 'Collectionneur d\'XP', 'Gagne 5 000 XP en jouant', xg >= 5000],
+    ['🌈 PROGRESSION', '🚀', 'Pluie d\'XP', 'Gagne 50 000 XP en jouant', xg >= 50000],
+    ['🌈 PROGRESSION', '☀️', 'Soleil d\'XP', 'Gagne 250 000 XP en jouant', xg >= 250000],
+  ];
+}
+function profileHistoryHTML(){
+  if(!profileHistory.length) return '';
+  const rows = profileHistory.map(h => {
+    const label = h.type === 'aventure' ? '🗺️ La Tour' : (PROFILE_MODES.find(([k]) => k === (h.sub || h.type)) || [0, h.sub || h.type])[1];
+    const good = h.result === 'gagné' || String(h.result || '').startsWith('sortie');
+    return `<tr><td>${profileFmtDate(h.at)}</td><td>${escapeHtml(String(label))}</td><td style="color:${good ? '#8cffaa' : '#ff8a80'};">${escapeHtml(String(h.result || ''))}</td><td>${h.xp ? '+' + h.xp : ''}</td></tr>`;
+  }).join('');
+  return `<div style="margin-top:14px;font-size:12px;letter-spacing:.15em;color:#b0a8d0;font-weight:700;">🕒 DERNIÈRES PARTIES</div>
+    <table class="profile-modes"><tr><th>Date</th><th>Mode</th><th>Résultat</th><th>XP</th></tr>${rows}</table>`;
 }
 function renderProfileBody(){
   const el = document.getElementById('profileBody');
   const pseudo = profilePseudo, st = profileCache || {};
   if(profileTabCur === 'themes'){ el.innerHTML = profileThemesHTML(pseudo); return; }
+  if(profileTabCur === 'succes'){
+    const list = profileAchievements(pseudo, st);
+    const n = list.filter(a => a[4]).length;
+    const cats = [...new Set(list.map(a => a[0]))];
+    el.innerHTML = `<div style="text-align:center;color:#b0a8d0;font-size:12.5px;margin:6px 0 4px;"><b style="color:#ffd700;">${n}</b> / ${list.length} succès débloqués</div>
+      <div class="xpbar" style="margin:0 0 6px;"><i style="width:${Math.round(n / list.length * 100)}%"></i></div>` +
+      cats.map(c => {
+        const sub = list.filter(a => a[0] === c), k = sub.filter(a => a[4]).length;
+        return `<div style="margin-top:14px;font-size:12px;letter-spacing:.15em;color:#b0a8d0;font-weight:700;">${c} · ${k}/${sub.length}</div>
+          <div class="profile-grid">${sub.map(([, ic, name, d, ok]) => `<div class="profile-stat" style="${ok ? 'border-color:rgba(255,215,0,.45);' : 'opacity:.4;filter:grayscale(1);'}"><b style="font-size:15px;">${ic} ${name}</b><span>${d}</span></div>`).join('')}</div>`;
+      }).join('');
+    return;
+  }
   const g = st.games || 0, w = st.wins || 0, l = st.losses || 0, a = st.abandons || 0;
   const wr = g ? Math.round(w / g * 100) : 0;
   const rows = PROFILE_MODES.filter(([k]) => st.byMode && st.byMode[k]).map(([k, label]) => {
@@ -7703,15 +7881,24 @@ function renderProfileBody(){
       <div class="profile-stat"><b>${g}</b><span>parties jouées</span></div>
       <div class="profile-stat"><b>${wr}%</b><span>taux de victoire (${w}V · ${l}D · ${a}A)</span></div>
       <div class="profile-stat"><b>${playerXpCache[pseudo] || 0}</b><span>XP totale (celle de la bannière)</span></div>
+      <div class="profile-stat"><b>${profileRankText(pseudo)}</b><span>classement général</span></div>
+      <div class="profile-stat"><b>${profileFmtDate(st.since)}</b><span>membre depuis</span></div>
+      <div class="profile-stat"><b>${profileFmtDate(st.lastPlayed)}</b><span>dernière partie</span></div>
+      <div class="profile-stat"><b>${st.xpGained || 0}</b><span>XP gagnée en jouant</span></div>
+      <div class="profile-stat"><b>${st.bestWinStreak || 0}</b><span>meilleure série de victoires</span></div>
+      <div class="profile-stat"><b>${st.bestWinAttempts ? st.bestWinAttempts + ' essai' + (st.bestWinAttempts > 1 ? 's' : '') : '—'}</b><span>meilleure victoire</span></div>
+      <div class="profile-stat"><b>${st.bestDailyStreak ? st.bestDailyStreak + ' j' : '—'}</b><span>meilleure série du défi du jour</span></div>
+      <div class="profile-stat"><b>${st.infiniteBest ? '∞ ' + st.infiniteBest : '—'}</b><span>série Monde infini (semaine)</span></div>
     </div>
     <div style="margin-top:14px;font-size:12px;letter-spacing:.15em;color:#b0a8d0;font-weight:700;">🗺️ LA TOUR</div>
     <div class="profile-grid">
-      <div class="profile-stat"><b>${st.bestTourFloor ? 'étage ' + st.bestTourFloor : '—'}</b><span>meilleur étage atteint</span></div>
-      <div class="profile-stat"><b>${st.tourRuns || 0}</b><span>Tours finies${tour50On(pseudo) ? ' · 🏆 Tour 50 terminée' : ''}</span></div>
+      <div class="profile-stat"><b>${st.bestTourFloor ? 'étage ' + st.bestTourFloor : '—'}</b><span>meilleur étage atteint${st.bestTourFloor ? ' · ' + (TOUR_PALIERS[Math.ceil(st.bestTourFloor / 5) - 1] || '') : ''}</span></div>
+      <div class="profile-stat"><b>${st.tourRuns || 0}</b><span>runs terminées${tour50On(pseudo) ? ' · 🏆 Tour 50 terminée' : ''}</span></div>
       <div class="profile-stat"><b>${st.bestCashout || 0}</b><span>meilleur encaissement (XP)</span></div>
     </div>
     ${rows ? `<div style="margin-top:14px;font-size:12px;letter-spacing:.15em;color:#b0a8d0;font-weight:700;">🎮 PAR MODE</div>
     <table class="profile-modes"><tr><th>Mode</th><th>Jouées</th><th>V</th><th>D/A</th><th>%</th></tr>${rows}</table>` : ''}
+    ${profileHistoryHTML()}
     ${!g ? '<div style="text-align:center;color:#8f87b0;padding:16px 0;">Aucune partie enregistrée pour le moment.</div>' : ''}`;
 }
 function profileThemesHTML(pseudo){
@@ -7743,7 +7930,10 @@ function profileThemesHTML(pseudo){
 document.addEventListener('click', (e) => {
   if(!e.target || !e.target.closest) return;
   const card = e.target.closest('.player-banner-card');
-  if(card && card.dataset.profile){ openProfile(card.dataset.profile); return; }
+  if(card && card.dataset.profile){
+    if(e.target.closest('button, a, .challenge-btn')) return; // ⚔️ Défier / ➕ Ami / ⭐ prestige : leur propre action
+    openProfile(card.dataset.profile); return;
+  }
   // 🎨 interrupteurs de thème (profil ET fenêtre complète) : JS direct uniquement
   const sw = e.target.closest('.theme-switch');
   if(sw && sw.id && !sw.disabled){ e.stopPropagation(); window.themeToggle(sw.id); return; }
@@ -9708,6 +9898,7 @@ setInterval(updateDailyTileGoldenState, 30000);
     <div id="profileHeader"></div>
     <div class="profile-tabs">
       <button class="profile-tab active" id="ptabStats" onclick="profileTab('stats')">📊 Stats</button>
+      <button class="profile-tab" id="ptabSucces" onclick="profileTab('succes')">🏅 Succès</button>
       <button class="profile-tab" id="ptabThemes" onclick="profileTab('themes')">🎨 Thèmes</button>
     </div>
     <div id="profileBody"></div>

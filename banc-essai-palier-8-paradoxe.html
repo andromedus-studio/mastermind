@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🔁 Banc d'essai — Palier 8 « Le Paradoxe »</title>
+<style>
+  :root{
+    --c0:#e0453f; --c1:#f4efe4; --c2:#f2c94c; --c3:#ee8a2f;
+    --c4:#3f7ec9; --c5:#3f9e6d; --c6:#8a4fc9; --c7:#ee6fa0;
+    --bg:#0d0b14; --panel:#171321; --gold:#ffd700; --pink:#ff2d78; --cyan:#41e6ff; --violet:#b388ff;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{
+    font-family:Inter,system-ui,sans-serif; background:radial-gradient(1200px 600px at 50% -10%, #2a1a4a, var(--bg));
+    color:#f0eef6; display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:18px 12px 40px;
+  }
+  h1{ font-size:20px; letter-spacing:1px; text-align:center; }
+  h1 .n{ color:var(--violet); text-shadow:0 0 10px rgba(179,136,255,.6); }
+  .sub{ color:#b0a8d0; font-size:12.5px; margin:4px 0 14px; text-align:center; }
+  .floors{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:10px; }
+  .floor-btn{
+    background:var(--panel); border:1px solid rgba(255,255,255,.14); color:#f0eef6; border-radius:10px;
+    padding:9px 14px; cursor:pointer; font-size:13px; transition:all .15s;
+  }
+  .floor-btn:hover{ border-color:var(--cyan); }
+  .floor-btn.active{ border-color:var(--violet); box-shadow:0 0 10px rgba(179,136,255,.4); color:#fff; }
+  .tools{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; font-size:12px; color:#b0a8d0; margin-bottom:14px; }
+  .tools label{ cursor:pointer; display:flex; align-items:center; gap:5px; }
+  .card{
+    background:var(--panel); border:1px solid rgba(255,255,255,.1); border-radius:14px;
+    padding:16px; width:min(560px, 96vw);
+  }
+  .banner{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .chip{ font-size:11px; padding:3px 9px; border-radius:999px; border:1px solid; }
+  .clock{ font-size:15px; font-weight:700; margin-bottom:8px; }
+  .clock.low{ color:#ff6b5e; }
+  .history{ display:flex; flex-direction:column; gap:6px; margin-bottom:12px; min-height:40px; max-height:260px; overflow-y:auto; }
+  .hrow{ display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.03); border-radius:8px; padding:5px 8px; }
+  .hrow .num{ color:#8f87b0; font-size:11px; width:18px; text-align:right; }
+  .pegs{ display:flex; gap:6px; }
+  .peg{ width:26px; height:26px; border-radius:50%; background:#2e2e2e; border:2px solid rgba(255,255,255,.15); }
+  .shiftchip{ font-size:11px; color:var(--violet); width:34px; text-align:center; }
+  .echo{ margin-left:auto; display:flex; align-items:center; gap:6px; }
+  .echo small{ font-size:10px; color:#8f87b0; }
+  .fpegs{ display:flex; gap:5px; }
+  .fpeg{ width:12px; height:12px; border-radius:50%; background:#3a3750; }
+  .fpeg.black{ background:#f5f5f5; box-shadow:0 0 0 1.5px #000, 0 0 6px rgba(255,255,255,.5); }
+  .fpeg.white{ background:transparent; border:2px solid #fff; }
+  .fpeg.none{ background:transparent; border:1px dashed #4a4668; }
+  .slots{ display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+  .slot{ width:38px; height:38px; border-radius:50%; background:#2e2e2e; border:2px dashed rgba(255,255,255,.25); cursor:pointer; transition:all .12s; }
+  .slot.filled{ border-style:solid; border-color:rgba(255,255,255,.4); }
+  .slot.sel{ border-color:var(--cyan); box-shadow:0 0 10px rgba(65,230,255,.5); }
+  .preview{ display:flex; gap:6px; align-items:center; margin-bottom:12px; font-size:11px; color:var(--violet); min-height:22px; }
+  .preview .peg{ width:18px; height:18px; }
+  .palette{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:22px; }
+  .swatch{ width:34px; height:34px; border-radius:50%; cursor:pointer; border:2px solid rgba(255,255,255,.2); transition:transform .1s; position:relative; }
+  .swatch:hover{ transform:scale(1.12); }
+  .swatch::after{
+    content:attr(data-name); position:absolute; bottom:-16px; left:50%; transform:translateX(-50%);
+    font-size:9px; color:#b0a8d0; white-space:nowrap;
+  }
+  .btn{
+    background:linear-gradient(90deg, var(--violet), #6a3fd0); border:none; color:#fff; font-weight:700;
+    padding:10px 18px; border-radius:10px; cursor:pointer; font-size:14px; width:100%;
+  }
+  .btn:disabled{ opacity:.4; cursor:default; }
+  .status{ font-size:13px; color:#c9c3e0; margin-top:10px; min-height:18px; }
+  .status.warn{ color:#ff8a80; }
+  .status.good{ color:#8cffaa; }
+  .overlay{
+    position:fixed; inset:0; background:rgba(6,4,12,.82); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px;
+  }
+  .overlay.hidden{ display:none; }
+  .modal{
+    background:#1c1628; border:1px solid rgba(179,136,255,.45); border-radius:16px; padding:22px;
+    width:min(480px, 94vw); box-shadow:0 0 40px rgba(179,136,255,.25); max-height:90vh; overflow-y:auto;
+  }
+  .modal h2{ font-size:17px; color:var(--gold); margin-bottom:8px; }
+  .modal p{ font-size:13.5px; line-height:1.55; color:#d8d3ea; margin-bottom:12px; }
+  .modal .opt{
+    display:block; width:100%; text-align:left; background:#241d36; border:1px solid rgba(255,255,255,.15);
+    color:#f0eef6; border-radius:10px; padding:11px 13px; margin-top:8px; cursor:pointer; font-size:13.5px;
+  }
+  .modal .opt:hover{ border-color:var(--cyan); }
+  .modal .opt b{ color:var(--gold); }
+  .modal .opt .pct{ float:right; font-weight:700; }
+  .muted{ color:#8f87b0; font-size:11.5px; }
+  .score{ margin-top:6px; font-size:12.5px; color:#ffd700; }
+</style>
+</head>
+<body>
+<h1>🔁 BANC D'ESSAI — Palier 8 <span class="n">« Le Paradoxe »</span></h1>
+<p class="sub">Version de test autonome, hors du jeu. Aucun XP réel, rien n'est sauvegardé.<br>
+<b>L'Écho</b> : la correction d'une ligne n'apparaît qu'à la ligne suivante.<br>
+<b>Le Vertige</b> : ta ligne glisse de 1 ou 2 cases (gauche/droite) avant d'être corrigée — c'est ton choix d'option.</p>
+
+<div class="floors" id="floorBtns"></div>
+<div class="tools">
+  <label><input type="checkbox" id="optPreview"> 👁️ Aperçu du décalage (aide de test)</label>
+  <label><input type="checkbox" id="optNeutral"> 🧪 Ajouter l'option « sans décalage » (écho seul, +0 %)</label>
+</div>
+
+<div class="card" id="board" style="display:none;">
+  <div class="banner" id="banner"></div>
+  <div class="clock" id="clock">⏳ --:--</div>
+  <div class="history" id="history"></div>
+  <div class="slots" id="slots"></div>
+  <div class="preview" id="preview"></div>
+  <div class="palette" id="palette"></div>
+  <button class="btn" id="submitBtn" disabled>Valider l'essai</button>
+  <div class="status" id="status"></div>
+  <div class="score" id="score"></div>
+</div>
+
+<div class="overlay hidden" id="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+// ===== Données du jeu (identiques à BrainMind) =====
+const COLORS = [
+  {name:'Rouge'},{name:'Blanc'},{name:'Jaune'},{name:'Orange'},
+  {name:'Bleu'},{name:'Vert'},{name:'Violet'},{name:'Rose'},
+];
+function hex(ci){ return ['#e0453f','#f4efe4','#f2c94c','#ee8a2f','#3f7ec9','#3f9e6d','#8a4fc9','#ee6fa0'][ci]; }
+
+// ===== Spécification du palier 8 « Le Paradoxe » (étages 36 à 40) =====
+// capMs : pendule de l'étage · tries : essais max · p1 / p2 : bonus d'XP (%) pour un décalage de 1 / de 2 cases.
+// ✍️ Tout est modifiable ici.
+const FLOORS = {
+  36: { capMs: 4*60000, tries: 8, p1: 10, p2: 20,
+        intro: 'Bienvenue dans <b>Le Paradoxe</b> 🔁.<br><br><b>L\'Écho</b> : ta 1<sup>re</sup> ligne n\'a <b>aucune correction</b>. La correction de la ligne 1 s\'affiche sur la ligne 2, celle de la ligne 2 sur la ligne 3… tu as toujours un coup de retard.<br><br><b>Le Vertige</b> : tu choisis ci-dessous de combien de cases ta ligne <b>glisse</b> avant d\'être corrigée.' },
+  37: { capMs: 4*60000, tries: 8, p1: 10, p2: 20,
+        intro: 'Étage 37 : l\'écho continue. N\'oublie pas que <b>la ligne affichée est la ligne décalée</b> — c\'est celle-là qui est comparée au code.' },
+  38: { capMs: 4*60000, tries: 8, p1: 15, p2: 25,
+        intro: 'Étage 38 : tu as ton rythme ? Un conseil : pose toujours ta ligne <b>pré-décalée</b>, dans l\'autre sens.' },
+  39: { capMs: 4*60000, tries: 8, p1: 15, p2: 25,
+        intro: 'Étage 39 : plus que deux étages avant le péage. Le moindre oubli de décalage te coûte une déduction entière.' },
+  40: { capMs: 4*60000, tries: 9, p1: 20, p2: 30,
+        intro: '<b>Sommet du palier 8</b> : 1 essai de plus pour affronter le dernier paradoxe. Bonne chance.' },
+};
+
+// Options A/B/C/D = ◀1, ▶1, ◀2, ▶2 (+ E = sans décalage si la case de test est cochée).
+function optionsFor(n){
+  const f = FLOORS[n];
+  const o = [
+    {l:'A', shift:-1, pct:f.p1}, {l:'B', shift:+1, pct:f.p1},
+    {l:'C', shift:-2, pct:f.p2}, {l:'D', shift:+2, pct:f.p2},
+  ];
+  if($('optNeutral').checked) o.push({l:'E', shift:0, pct:0});
+  return o;
+}
+function shiftLabel(s){
+  if(s === 0) return 'aucun décalage';
+  return (s < 0 ? '◀ ' : '▶ ') + Math.abs(s) + ' case' + (Math.abs(s) > 1 ? 's' : '') + ' vers la ' + (s < 0 ? 'gauche' : 'droite');
+}
+function shiftShort(s){ return s === 0 ? '—' : (s < 0 ? '◀' : '▶') + Math.abs(s); }
+// Rotation circulaire : s > 0 = vers la droite, s < 0 = vers la gauche.
+function rotate(arr, s){
+  const n = arr.length, out = new Array(n);
+  for(let i = 0; i < n; i++) out[(((i + s) % n) + n) % n] = arr[i];
+  return out;
+}
+
+// ===== État =====
+let curFloor = null, opt = null, paletteOrder = [0,1,2,3,4,5,6,7];
+let secret = null, history = [], curGuess = [null,null,null,null], sel = 0;
+let deadline = 0, clockTimer = null, running = false, reserve = 0;
+
+const $ = id => document.getElementById(id);
+
+// ===== Logique Mastermind (avec doublons) =====
+function feedback(guess, code){
+  let black = 0; const g = [], s = [];
+  for(let i = 0; i < 4; i++){
+    if(guess[i] === code[i]) black++; else { g.push(guess[i]); s.push(code[i]); }
+  }
+  let white = 0; const s2 = s.slice();
+  g.forEach(c => { const k = s2.indexOf(c); if(k > -1){ white++; s2.splice(k, 1); } });
+  return { black, white };
+}
+function drawSecret(){
+  const c = [];
+  for(let i = 0; i < 4; i++) c.push(Math.floor(Math.random() * 8)); // doubles et triples libres (comme dès l'étage 30)
+  return c;
+}
+
+// ===== Rendu =====
+function renderPalette(){
+  $('palette').innerHTML = paletteOrder.map(ci =>
+    `<div class="swatch" style="background:${hex(ci)};" data-name="${COLORS[ci].name}" onclick="pick(${ci})" title="${COLORS[ci].name}"></div>`
+  ).join('');
+}
+function renderSlots(){
+  $('slots').innerHTML = curGuess.map((ci, i) =>
+    `<div class="slot${ci !== null ? ' filled' : ''}${i === sel ? ' sel' : ''}"
+          style="${ci !== null ? `background:${hex(ci)};` : ''}" onclick="selectSlot(${i})"></div>`
+  ).join('');
+  $('submitBtn').disabled = curGuess.some(c => c === null) || !running;
+  // 👁️ aperçu de la ligne décalée (aide de test, désactivée par défaut)
+  const pv = $('preview');
+  if($('optPreview').checked && opt && curGuess.every(c => c !== null)){
+    pv.innerHTML = 'devient → ' + rotate(curGuess, opt.shift).map(ci => `<div class="peg" style="background:${hex(ci)};"></div>`).join('');
+  } else pv.innerHTML = '';
+}
+function fpegs(fb){
+  if(!fb) return '<div class="fpegs">' + '<div class="fpeg none"></div>'.repeat(4) + '</div>';
+  const out = [];
+  for(let k = 0; k < 4; k++){
+    if(k < fb.black) out.push('<div class="fpeg black"></div>');
+    else if(k < fb.black + fb.white) out.push('<div class="fpeg white"></div>');
+    else out.push('<div class="fpeg"></div>');
+  }
+  return '<div class="fpegs">' + out.join('') + '</div>';
+}
+function renderHistory(){
+  // 🔁 L'ÉCHO : sur la ligne i s'affiche la correction de la ligne i-1 (rien sur la ligne 1).
+  $('history').innerHTML = history.map((h, i) => {
+    const pegs = h.shown.map(ci => `<div class="peg" style="background:${hex(ci)};"></div>`).join('');
+    const echoFb = i === 0 ? null : history[i - 1].fb;
+    const label = i === 0 ? 'aucune correction' : `correction de la ligne ${i}`;
+    return `<div class="hrow"><span class="num">${i+1}</span><div class="pegs">${pegs}</div>
+      <span class="shiftchip" title="glissement appliqué">${shiftShort(opt.shift)}</span>
+      <div class="echo"><small>${label}</small>${fpegs(echoFb)}</div></div>`;
+  }).join('');
+  $('history').scrollTop = $('history').scrollHeight;
+}
+function renderBanner(){
+  const chips = [];
+  chips.push(`<span class="chip" style="border-color:var(--cyan);color:var(--cyan);">🔁 Étage ${curFloor}</span>`);
+  chips.push('<span class="chip" style="border-color:var(--violet);color:var(--violet);">🔁 écho : correction décalée d\'une ligne</span>');
+  chips.push(`<span class="chip" style="border-color:var(--pink);color:var(--pink);">🌀 vertige : ${shiftLabel(opt.shift)}</span>`);
+  chips.push(`<span class="chip" style="border-color:var(--gold);color:var(--gold);">🎯 option ${opt.l} : +${opt.pct}%</span>`);
+  $('banner').innerHTML = chips.join('');
+}
+function tick(){
+  const left = deadline - Date.now();
+  if(left <= 0){ clearInterval(clockTimer); lose('temps écoulé'); return; }
+  const m = Math.floor(left/60000), s = Math.floor((left%60000)/1000);
+  $('clock').textContent = `⏳ ${m}:${String(s).padStart(2,'0')}`;
+  $('clock').classList.toggle('low', left < 30000);
+}
+
+// ===== Déroulé d'un étage =====
+function openFloor(n){
+  curFloor = n; opt = null;
+  document.querySelectorAll('.floor-btn').forEach(b => b.classList.toggle('active', +b.dataset.f === n));
+  $('modal').innerHTML = `<h2>🔁 Étage ${n} — « Le Paradoxe »</h2>
+    <p>${FLOORS[n].intro}</p>
+    <p class="muted">Choisis ton décalage (gain d'XP simulé si tu réussis) :</p>
+    ${optionsFor(n).map(optionLabel).join('')}`;
+  $('overlay').classList.remove('hidden');
+}
+function optionLabel(o){
+  const ex = o.shift === 0 ? 'ex. 🔴🔵🟢🟡 reste 🔴🔵🟢🟡'
+    : 'ex. 🔴🔵🟢🟡 devient ' + rotate(['🔴','🔵','🟢','🟡'], o.shift).join('');
+  return `<button class="opt" onclick="chooseOption('${o.l}')"><b>Option ${o.l}</b><span class="pct">+${o.pct}%</span><br>
+    <span class="muted">${shiftLabel(o.shift)} · ${ex}</span></button>`;
+}
+function chooseOption(l){
+  opt = optionsFor(curFloor).find(o => o.l === l);
+  $('overlay').classList.add('hidden');
+  startFloor();
+}
+function startFloor(){
+  const f = FLOORS[curFloor];
+  secret = drawSecret();
+  history = []; curGuess = [null,null,null,null]; sel = 0; running = true;
+  paletteOrder = [0,1,2,3,4,5,6,7];
+  $('board').style.display = '';
+  renderBanner(); renderPalette(); renderSlots(); renderHistory();
+  $('status').textContent = ''; $('status').className = 'status';
+  deadline = Date.now() + f.capMs;
+  clearInterval(clockTimer);
+  clockTimer = setInterval(tick, 250);
+  tick();
+  updateScore();
+}
+function pick(ci){ if(!running) return; curGuess[sel] = ci; if(sel < 3) sel++; renderSlots(); }
+function selectSlot(i){ sel = i; renderSlots(); }
+function updateScore(){
+  $('score').textContent = reserve > 0 ? `💛 Réserve simulée de la run : ${reserve} XP (aucun XP réel)` : '';
+}
+
+function submitGuess(){
+  if(!running || curGuess.some(c => c === null)) return;
+  const placed = curGuess.slice();
+  const shown = rotate(placed, opt.shift);          // 🌀 Vertige : la ligne glisse AVANT la correction
+  const fb = feedback(shown, secret);
+  history.push({ placed, shown, fb });
+  if(fb.black === 4){ renderHistory(); win(); return; } // victoire immédiate (même avec l'écho)
+  if(history.length >= FLOORS[curFloor].tries){ renderHistory(); lose('essais épuisés'); return; }
+  renderHistory();
+  const n = history.length;
+  const st = $('status'); st.className = 'status';
+  st.textContent = n === 1
+    ? `Essai 1 posé${opt.shift ? ' (glissé de ' + shiftShort(opt.shift) + ')' : ''}. Pas de correction pour l'instant — elle arrive à la ligne suivante.`
+    : `Essai ${n} posé. Tu lis la correction de la ligne ${n-1}, celle de la ligne ${n} arrivera au prochain essai.`;
+  curGuess = [null,null,null,null]; sel = 0; renderSlots();
+}
+function lastFbText(){
+  const h = history[history.length - 1];
+  return h ? `(la correction de ta dernière ligne : ${h.fb.black} bien placé(s), ${h.fb.white} mal placé(s))` : '';
+}
+function win(){
+  running = false; clearInterval(clockTimer);
+  const left = Math.max(0, deadline - Date.now());
+  const bonusTemps = Math.round(left / 6000);
+  const gain = Math.round(50 * (1 + opt.pct/100)) + bonusTemps;
+  reserve += gain; updateScore();
+  $('status').className = 'status good';
+  $('status').textContent = `🎉 Étage ${curFloor} réussi en ${history.length} essai(s) !`;
+  $('modal').innerHTML = `<h2>✅ Étage ${curFloor} réussi !</h2>
+    <p>Le code était : ${secret.map(ci => `<b>${COLORS[ci].name}</b>`).join(', ')}.</p>
+    <p class="muted">Simulation d'XP : 50 × (1 + ${opt.pct}%) + bonus temps restant ≈ <b style="color:var(--gold);">+${gain} XP simulés</b>.</p>
+    <button class="opt" onclick="closeModal()">Fermer (prochain étage dans le vrai menu)</button>`;
+  $('overlay').classList.remove('hidden');
+}
+function lose(reason){
+  if(!running) return;
+  running = false; clearInterval(clockTimer);
+  $('status').className = 'status warn';
+  $('status').textContent = `💀 Échec (${reason}).`;
+  $('modal').innerHTML = `<h2>💀 Étage ${curFloor} manqué</h2>
+    <p>${reason === 'temps écoulé' ? 'Le temps est écoulé.' : 'Tu as épuisé tes essais.'}</p>
+    <p>Le code était : ${secret.map(ci => `<b>${COLORS[ci].name}</b>`).join(', ')}.</p>
+    <p class="muted">${lastFbText()}</p>
+    <button class="opt" onclick="closeModal()">Fermer</button>`;
+  $('overlay').classList.remove('hidden');
+}
+function closeModal(){ $('overlay').classList.add('hidden'); }
+
+// ===== Init =====
+$('floorBtns').innerHTML = Object.keys(FLOORS).map(n =>
+  `<button class="floor-btn" data-f="${n}" onclick="openFloor(${n})">Étage ${n}</button>`).join('');
+$('submitBtn').onclick = submitGuess;
+$('optPreview').onchange = renderSlots;
+</script>
+</body>
+</html>
