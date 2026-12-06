@@ -175,6 +175,10 @@
     <div class="cards" id="summary"></div>
     <div class="toolbar">
       <input type="search" id="search" placeholder="Rechercher un pseudo&#8230;">
+      <select id="statusFilter" title="Filtrer par statut">
+        <option value="">Tous les statuts</option><option value="google">🟢 Google</option><option value="guest">🟡 Protégé (invité)</option>
+        <option value="none">⚪ Non protégé</option><option value="reserved">🛡️ Réservé</option>
+      </select>
       <button id="refreshBtn">&#8635; Actualiser</button>
       <button id="eventBtn">&#9889; &#201;v&#233;nement XP</button>
       <button id="annBtn">&#128227; Message aux joueurs</button>
@@ -184,6 +188,7 @@
       <button id="noelBtn">&#127912; Thèmes</button>
       <button id="towerBtn">&#128508; Tour Chromatique</button>
       <button id="maintBtn">&#128680; Mode urgence</button>
+      <button id="csvBtn" title="Télécharge le tableau affiché en CSV">&#128229; Export CSV</button>
     </div>
     <div class="tablewrap">
       <table>
@@ -197,7 +202,9 @@
             <th data-k="wins" class="num">V</th>
             <th data-k="losses" class="num">D</th>
             <th data-k="abandons" class="num" title="Parties quittées en cours">Ab.</th>
+            <th data-k="tabLeft" class="num" title="Sorties d'onglet pendant une partie (anti-triche)">Sorties</th>
             <th data-k="infiniteBest" class="num" title="Meilleure série Monde infinie (semaine en cours)">Série ∞</th>
+            <th data-k="bestTourFloor" class="num" title="Meilleur étage atteint dans la Tour Chromatique">Tour</th>
             <th data-k="rate" class="num">% V</th>
             <th data-k="status">Statut</th>
             <th data-k="seen">Derni&#232;re activit&#233;</th>
@@ -263,7 +270,7 @@ function validatePseudo(v){
   if(/[.#$\[\]\/\u0000-\u001f\u007f]/.test(v)) return 'Caract\u00e8res interdits : . # $ [ ] /';
   return '';
 }
-const MODE_LABELS = { vsordi: 'Joueur vs Ordi', cache: 'Je cache un code', seriemind: 'S\u00e9rie-Mind', duel: 'Duel', daily: 'D\u00e9fi du jour', puzzle: 'Puzzle du jour', ordi: 'Ordi', quest: 'Qu\u00eate' };
+const MODE_LABELS = { vsordi: 'Joueur vs Ordi', cache: 'Je cache un code', seriemind: 'S\u00e9rie-Mind', duel: 'Duel', daily: 'D\u00e9fi du jour', puzzle: 'Puzzle du jour', ordi: 'Ordi', quest: 'Qu\u00eate', flash: 'Puzzle \u00c9clair', infinite: 'Monde infini', aventure: 'Tour Chromatique' };
 
 // \ud83e\uddec\ufe0f Journal de test XP : libell\u00e9s et d\u00e9tails lisibles par type d'\u00e9v\u00e9nement.
 const TEST_KINDS = {
@@ -370,7 +377,8 @@ function buildRows(){
       infiniteBest: (st.infiniteWeek && st.infiniteBest) || 0, infiniteWeek: st.infiniteWeek || '',
       rate: (wins + losses) ? Math.round(100 * wins / (wins + losses)) : -1,
       status, owner, acc, stats: st, hasPlayer: !!DATA.players[p],
-      seen: (acc && acc.seen) || st.lastPlayed || 0
+      seen: (acc && acc.seen) || st.lastPlayed || 0,
+      bestTourFloor: Number(st.bestTourFloor) || 0, tabLeft: Number(st.tabLeft) || 0
     };
   });
 }
@@ -381,7 +389,8 @@ const STATUS_LABEL = {
 function render(){
   const rows = buildRows();
   const q = $('search').value.trim().toLowerCase();
-  const shown = rows.filter(r => !q || r.pseudo.toLowerCase().includes(q));
+  const sf = $('statusFilter').value;
+  const shown = rows.filter(r => (!q || r.pseudo.toLowerCase().includes(q)) && (!sf || r.status === sf));
   const dir = sortDir;
   shown.sort((a, b) => {
     const va = a[sortKey], vb = b[sortKey];
@@ -393,7 +402,9 @@ function render(){
   const stats = [
     ['Joueurs', real.length], ['Comptes prot\u00e9g\u00e9s', real.filter(r => r.owner).length],
     ['Li\u00e9s \u00e0 Google', real.filter(r => r.status === 'google').length], ['Non prot\u00e9g\u00e9s', real.filter(r => r.status === 'none').length],
-    ['Parties compt\u00e9es', totalGames]
+    ['Parties compt\u00e9es', totalGames],
+    ['Actifs (24 h)', real.filter(r => r.seen && Date.now() - r.seen < 86400000).length],
+    ['Actifs (7 jours)', real.filter(r => r.seen && Date.now() - r.seen < 7 * 86400000).length]
   ];
   const ev = (DATA.config || {}).xpEvent;
   if(ev && Number(ev.until) > Date.now()){
@@ -414,15 +425,18 @@ function render(){
       <td class="num">${r.prestige ? '⭐' + r.prestige : '—'}</td>
       <td class="num">${r.games}</td><td class="num">${r.wins}</td><td class="num">${r.losses}</td>
       <td class="num">${r.abandons}</td>
+      <td class="num"${r.tabLeft >= 10 ? ' style="color:var(--bad);font-weight:700;"' : ''}>${r.tabLeft || '—'}</td>
       <td class="num">${r.infiniteBest || '—'}</td>
+      <td class="num">${r.bestTourFloor || '—'}</td>
       <td class="num">${r.rate < 0 ? '\u2014' : r.rate + ' %'}</td>
       <td><span class="pill ${cls}">${lab}</span></td>
       <td class="muted">${fmtDate(r.seen)}</td></tr>`;
-  }).join('') || `<tr><td colspan="12" class="muted">Aucun joueur.</td></tr>`;
+  }).join('') || `<tr><td colspan="14" class="muted">Aucun joueur.</td></tr>`;
   $('footnote').textContent = 'Les compteurs de parties d\u00e9marrent \u00e0 la date \u00ab depuis \u00bb de chaque joueur (mise \u00e0 jour du jeu) ; l\'historique d\u00e9taill\u00e9 est limit\u00e9 \u00e0 30 parties.';
   document.querySelectorAll('#rows tr.row').forEach(tr => tr.onclick = () => openDetail(tr.dataset.p));
 }
 $('search').oninput = render;
+$('statusFilter').onchange = render;
 $('refreshBtn').onclick = async () => { await loadAll(); toast('Donn\u00e9es actualis\u00e9es.'); };
 document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
   const k = th.dataset.k;
@@ -453,7 +467,10 @@ function openDetail(pseudo){
   const prTxt = r.prestige ? `⭐ ${r.prestige} — base XP ${prd.baseXp || 0} (le ${fmtDate(prd.at)})` : '—';
   // 🗺️ Sauvegarde Aventure (tour en cours) : étage + réserve.
   const advSave = (DATA.players[pseudo] || {}).adventureSave || null;
-  const advSaveTxt = (advSave && Number(advSave.round)) ? `étage ${advSave.round} · réserve ${advSave.reserve || 0} XP` : '—';
+  const advSaveTxt = (advSave && Number(advSave.round)) ? `étage ${advSave.round} · réserve ${advSave.reserve || 0} XP${advSave.inFloor ? ' · ⚠️ étage en cours (onglet fermé = défaite)' : ''}` : '—';
+  const TOUR_PALIERS = ['Les Limites', 'Le Temps', 'Challenge', 'Le Brouillard', 'Le Mirage', "L'Ombre", 'Le Chaos', 'Le Péage', 'Palier 9', 'Palier 10'];
+  const bestFloor = Number(st.bestTourFloor) || 0;
+  const tabByMode = Object.keys(st.tabLeftByMode || {}).map(m => `${esc(MODE_LABELS[m] || m)} ${st.tabLeftByMode[m]}`).join(' · ');
   // 🎯 Quêtes : dernier nœud daily + weekly avec progression / réclamées.
   const qNode = (DATA.players[pseudo] || {}).quests || {};
   const qDay = Object.keys(qNode.daily || {}).sort().pop();
@@ -487,11 +504,16 @@ function openDetail(pseudo){
       <div>XP gagn\u00e9e (stats)</div><div>${st.xpGained || 0}${st.since ? ' \u00b7 depuis le ' + fmtDate(st.since) : ''}</div>
       <div>Sauvegarde Aventure</div><div>${advSaveTxt}</div>
       <div>Tour terminée</div><div>${tour50N(pseudo) ? '🗼 x' + tour50N(pseudo) + ' (' + fmtDate(st.tour50At) + ')' : '—'}</div>
+      <div>Meilleur étage Tour</div><div>${bestFloor ? `étage ${bestFloor} · ${esc(TOUR_PALIERS[Math.ceil(bestFloor / 5) - 1] || '')}` : '—'}</div>
+      <div>Runs / encaissement</div><div>${st.tourRuns || 0} run(s) terminée(s) · meilleur encaissement ${st.bestCashout || 0} XP</div>
+      <div>Séries</div><div>victoires ${st.bestWinStreak || 0} (en cours ${st.winStreak || 0}) · défi du jour ${st.bestDailyStreak || 0} j${st.bestWinAttempts ? ' · meilleure victoire en ' + st.bestWinAttempts + ' essai(s)' : ''}</div>
+      <div>Sorties d'onglet</div><div${(st.tabLeft || 0) >= 10 ? ' style="color:var(--bad);font-weight:700;"' : ''}>${st.tabLeft || 0}${tabByMode ? ' (' + tabByMode + ')' : ''}${st.lastTabLeftAt ? ' · dernière le ' + fmtDate(st.lastTabLeftAt) : ''}</div>
     </div>
     <div class="actions">
       <button id="aRename">\u270f\ufe0f Renommer</button>
       <button id="aTour">🗼 Modifier « Tour terminée »</button>
-      <button id="aXp">\ud83c\udf9a\ufe0f Modifier l'XP</button>
+      <button id="aXp">\ud83c\udf9a\ufe0f Modifier l'XP / le niveau</button>
+      <button id="aPrestige">⭐ Prestige</button>
       ${canReserve ? '<button id="aReserve">\ud83d\udee1\ufe0f R\u00e9server le pseudo</button>' : ''}
       ${canRelease ? '<button id="aRelease">\ud83d\udd13 Lib\u00e9rer le pseudo</button>' : ''}
       <button id="aDelete" class="danger">\ud83d\uddd1\ufe0f Supprimer</button>
@@ -509,6 +531,7 @@ function openDetail(pseudo){
   $('mClose').onclick = closeModal;
   $('aRename').onclick = () => renamePlayer(pseudo);
   $('aXp').onclick = () => setXp(pseudo);
+  $('aPrestige').onclick = () => setPrestige(pseudo);
   $('aTour').onclick = async () => { const v = prompt('Nombre de fois où « ' + pseudo + ' » a terminé la Tour (0 = retirer) :', String(tour50N(pseudo) || 1)); if(v === null) return; try { await setTour50(pseudo, v); toast('🗼 Mis à jour.'); closeModal(); await loadAll(); } catch(e){ toast('Impossible : ' + (e.code || e.message), true); } };
   if($('aReserve')) $('aReserve').onclick = () => reservePseudo(pseudo);
   if($('aRelease')) $('aRelease').onclick = () => releasePseudo(pseudo);
@@ -560,14 +583,86 @@ async function renamePlayer(oldP){
     toast('Renommage impossible : ' + (e.code || e.message), true);
   }
 }
+// XP totale nécessaire pour atteindre le niveau N depuis 0 : 50 + 100 + … + 50·(N-1) = 25·N·(N-1).
+function xpTotalForLevel(n){ return 25 * n * (n - 1); }
+// ⚠️ Avec le prestige, le niveau du jeu se calcule sur (XP totale − baseXp). On le prend en compte ici.
 async function setXp(pseudo){
-  const cur = (DATA.players[pseudo] || {}).xp || 0;
-  const input = prompt(`Nouvelle XP totale pour \u00ab ${pseudo} \u00bb (actuelle : ${cur}) :`, String(cur));
+  const r = buildRows().find(x => x.pseudo === pseudo);
+  if(!r) return;
+  const base = r.prestige ? (Number(r.prestigeData.baseXp) || 0) : 0;
+  $('modal').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <h2 style="margin:0">🎚️ Modifier l'XP · ${esc(pseudo)}</h2>
+      <button id="mClose">✕</button>
+    </div>
+    <div class="kv" style="margin-top:12px;">
+      <div>Actuel</div><div>Niv ${r.effLevel} · ${TIER_ICONS[r.tier]} ${TIER_NAMES[r.tier]} · ${r.xp} XP totales</div>
+      ${r.prestige ? `<div>Prestige</div><div>⭐${r.prestige} · base ${base} XP → XP de niveau ${r.effXp}</div>` : ''}
+      <div>Je veux définir…</div><div><select id="xpMode" style="width:100%;">
+        <option value="level">le NIVEAU voulu (1 à ${MAX_LEVEL})</option>
+        <option value="lvxp">l'XP de niveau (depuis le dernier prestige)</option>
+        <option value="total">l'XP totale (valeur brute)</option>
+        <option value="add">ajouter / retirer de l'XP (ex. 500 ou -200)</option>
+      </select></div>
+      <div>Valeur</div><div><input type="text" id="xpVal" inputmode="numeric" style="width:100%;" value="${r.effLevel}"></div>
+    </div>
+    <p id="xpPreview" class="muted" style="font-size:13px;min-height:36px;"></p>
+    <div class="actions"><button class="primary" id="xpApply">✅ Appliquer</button></div>`;
+  $('modalWrap').classList.remove('hidden');
+  $('mClose').onclick = closeModal;
+  const compute = () => {
+    const mode = $('xpMode').value, v = Math.round(Number($('xpVal').value.replace(',', '.').trim()));
+    if(!Number.isFinite(v)) return { err: 'Entre un nombre.' };
+    let total;
+    if(mode === 'level'){ const n = Math.min(MAX_LEVEL, Math.max(1, v)); total = base + xpTotalForLevel(n); }
+    else if(mode === 'lvxp') total = base + Math.max(0, v);
+    else if(mode === 'total') total = v;
+    else total = r.xp + v;
+    total = Math.max(0, total);
+    if(total > 10000000) return { err: 'Valeur trop grande (max 10 000 000).' };
+    const lvl = levelFromXp(Math.max(0, total - base));
+    return { total, lvl, tier: tierOf(lvl), under: r.prestige && total < base };
+  };
+  const refresh = () => {
+    const c = compute();
+    $('xpPreview').innerHTML = c.err ? `<span style="color:var(--bad)">${c.err}</span>`
+      : `→ XP totale <b style="color:var(--gold)">${c.total}</b> · niveau <b style="color:var(--gold)">${c.lvl}</b> · ${TIER_ICONS[c.tier]} ${TIER_NAMES[c.tier]}${c.under ? '<br><span style="color:var(--bad)">⚠️ Sous la base du prestige (' + base + ') : le joueur restera niveau 1.</span>' : ''}`;
+  };
+  $('xpMode').onchange = () => {
+    const m = $('xpMode').value;
+    $('xpVal').value = m === 'level' ? r.effLevel : m === 'lvxp' ? r.effXp : m === 'total' ? r.xp : 0;
+    refresh();
+  };
+  $('xpVal').oninput = refresh;
+  refresh();
+  $('xpApply').onclick = async () => {
+    const c = compute();
+    if(c.err){ toast(c.err, true); return; }
+    if(!confirm(`Mettre « ${pseudo} » à ${c.total} XP totales (niveau ${c.lvl}) ?`)) return;
+    try { await set(ref(db, 'players/' + pseudo + '/xp'), c.total); toast(`XP mise à jour : niveau ${c.lvl}.`); closeModal(); await loadAll(); }
+    catch(e){ toast('Modification impossible : ' + (e.code || e.message), true); }
+  };
+}
+// ⭐ Prestige : nombre d'étoiles. Au 1er prestige, la base XP = l'XP totale actuelle (le joueur repart niveau 1).
+async function setPrestige(pseudo){
+  const r = buildRows().find(x => x.pseudo === pseudo);
+  if(!r) return;
+  const input = prompt(`Étoiles de prestige pour « ${pseudo} » (actuel : ${r.prestige} ; 0 = retirer) :`, String(r.prestige));
   if(input === null) return;
-  const n = Math.round(Number(input));
-  if(!Number.isFinite(n) || n < 0 || n > 10000000){ toast('Valeur invalide.', true); return; }
-  try { await set(ref(db, 'players/' + pseudo + '/xp'), n); toast('XP mise \u00e0 jour.'); closeModal(); await loadAll(); }
-  catch(e){ toast('Modification impossible : ' + (e.code || e.message), true); }
+  const n = Math.floor(Number(input));
+  if(!Number.isFinite(n) || n < 0 || n > 99){ toast('Valeur invalide (0 à 99).', true); return; }
+  const pr = r.prestigeData || {};
+  try {
+    if(n === 0){
+      if(!r.prestige){ toast('Aucun prestige à retirer.'); return; }
+      if(!confirm('Retirer le prestige ? Le niveau sera recalculé sur l\'XP totale.')) return;
+      await remove(ref(db, 'players/' + pseudo + '/stats/prestige'));
+    } else {
+      if(!r.prestige && !confirm(`Passer « ${pseudo} » en prestige ? Son niveau repartira à 1 (base XP = ${r.xp}).`)) return;
+      await set(ref(db, 'players/' + pseudo + '/stats/prestige'), { count: n, baseXp: r.prestige ? (Number(pr.baseXp) || 0) : r.xp, at: pr.at || Date.now() });
+    }
+    toast('Prestige mis à jour.'); closeModal(); await loadAll();
+  } catch(e){ toast('Modification impossible : ' + (e.code || e.message), true); }
 }
 async function reservePseudo(pseudo){
   if(!confirm(`R\u00e9server \u00ab ${pseudo} \u00bb ? Personne ne pourra le r\u00e9clamer tant que tu ne l'auras pas lib\u00e9r\u00e9.`)) return;
@@ -706,7 +801,7 @@ async function openMaintPanel(){
     ${active ? `<p style="color:#e0654f;font-weight:700;margin:10px 0 4px;">🔴 MAINTENANCE ACTIVE depuis le ${new Date(cur.at || Date.now()).toLocaleString('fr-FR')}</p>` : `<p class="muted" style="margin:10px 0 4px;">🟢 Jeu en ligne normalement.</p>`}
     <p class="muted" style="font-size:12px;">Active l'écran de maintenance cyberpunk pour tous les joueurs (même ceux qui ont déjà le jeu ouvert). Utile en cas de faille d'XP ou de bug grave : plus personne ne peut jouer tant que le mode est actif.</p>
     <label style="display:block;font-size:12px;margin:10px 0 4px;">Message affiché aux joueurs</label>
-    <input id="mtMsgIn" style="width:100%;" maxlength="80" placeholder="Le site revient prochainement" value="${cur && cur.message ? String(cur.message).replace(/"/g, '&quot;') : ''}">
+    <input type="text" id="mtMsgIn" style="width:100%;" maxlength="80" placeholder="Le site revient prochainement" value="${cur && cur.message ? esc(cur.message) : ''}">
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
       ${active
         ? `<button id="mtStop" class="primary" style="flex:1;">✅ Rétablir le jeu</button>`
@@ -761,10 +856,7 @@ $('infiniteBtn').onclick = async () => {
   d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
   const wk = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
   try {
-    const st = curSnap.exists() ? (curSnap.val() || {}) : {};
-    st.infiniteBest = v;
-    st.infiniteWeek = wk;
-    await set(ref(db, 'players/' + p + '/stats'), st);
+    await update(ref(db, 'players/' + p + '/stats'), { infiniteBest: v, infiniteWeek: wk });
     toast('S\u00e9rie de ' + v + ' enregistr\u00e9e pour \u00ab ' + p + ' \u00bb (semaine du ' + wk + ').');
     await loadAll();
   } catch(e){ toast('Impossible : ' + (e.code || e.message), true); }
@@ -897,6 +989,23 @@ async function openTowerPanel(){
   });
 }
 $('towerBtn').onclick = openTowerPanel;
+
+// ---------------- 📥 Export CSV (tableau tel qu'affiché : recherche + filtre + tri) ----------------
+$('csvBtn').onclick = () => {
+  const rows = buildRows();
+  const q = $('search').value.trim().toLowerCase(), sf = $('statusFilter').value;
+  const shown = rows.filter(r => (!q || r.pseudo.toLowerCase().includes(q)) && (!sf || r.status === sf));
+  shown.sort((a, b) => { const va = a[sortKey], vb = b[sortKey]; return typeof va === 'string' ? sortDir * va.localeCompare(vb) : sortDir * ((va || 0) - (vb || 0)); });
+  const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const head = ['Pseudo', 'Niveau', 'XP totale', 'Prestige', 'Parties', 'Victoires', 'Défaites', 'Abandons', 'Sorties onglet', 'Série infinie', 'Meilleur étage Tour', '% victoires', 'Statut', 'Dernière activité'];
+  const lines = shown.map(r => [r.pseudo, r.effLevel, r.xp, r.prestige, r.games, r.wins, r.losses, r.abandons, r.tabLeft, r.infiniteBest, r.bestTourFloor, r.rate < 0 ? '' : r.rate, STATUS_LABEL[r.status][0].replace(/^\S+\s/, ''), r.seen ? new Date(r.seen).toISOString() : ''].map(cell).join(';'));
+  const blob = new Blob(['\ufeff' + [head.map(cell).join(';')].concat(lines).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'brainmind-joueurs-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(shown.length + ' joueur(s) exporté(s).');
+};
+document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeModal(); });
 
 // ---------------- 📲 Installation « en app » (PWA) ----------------
 // Chrome/Edge/Android proposent le bouton quand la page est éligible. Sur iPhone :
